@@ -1,0 +1,5 @@
+overrides:
+  '@nimiplatform/app-tools': file:.nimi/local/packages/nimiplatform-app-tools-0.16.0-rc.42.stage.7.tgz
+  '@nimiplatform/sdk': file:.nimi/local/packages/nimiplatform-sdk-0.24.0-rc.20.stage.7.tgz
+  '@nimiplatform/kit': file:.nimi/local/packages/nimiplatform-kit-0.24.0-rc.32.stage.7.tgz
+  '@nimiplatform/app-shell': file:.nimi/local/packages/nimiplatform-app-shell-0.24.0-rc.32.stage.7.tgz

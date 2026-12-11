@@ -1,0 +1,175 @@
+{
+  "lockVersion": 5,
+  "scaffoldVersion": "2026-12-07.app-shell-v2",
+  "profile": "standalone",
+  "carriers": [
+    "managed-web",
+    "web"
+  ],
+  "appId": "nimi.stage",
+  "appTitle": "Stage",
+  "version": "0.1.7",
+  "packageName": "nimiapp-stage",
+  "packageAuthor": null,
+  "cargoPackageName": "nimiapp-stage-shell",
+  "nativeBundleIdentifier": "ai.nimi.apps.nimi.stage",
+  "appIdentity": {
+    "appId": "nimi.stage",
+    "displayName": "Stage",
+    "version": "0.1.7",
+    "carriers": [
+      "managed-web",
+      "web"
+    ],
+    "npmPackageName": "nimiapp-stage",
+    "author": null,
+    "cargoPackageName": "nimiapp-stage-shell",
+    "nativeBundleIdentifier": "ai.nimi.apps.nimi.stage",
+    "appSlug": "nimi-stage",
+    "devPort": 1477,
+    "devRendererOrigin": "http://127.0.0.1:1477",
+    "targetDir": null
+  },
+  "managedFileTaxonomy": {
+    "packageOwnedProjection": [],
+    "scaffoldManagedGlue": [
+      ".agents/skills/nimi-app-lifecycle/references/acceptance.md",
+      ".agents/skills/nimi-app-lifecycle/references/adapt.md",
+      ".agents/skills/nimi-app-lifecycle/references/audit.md",
+      ".agents/skills/nimi-app-lifecycle/references/create.md",
+      ".agents/skills/nimi-app-lifecycle/references/platform-gaps.md",
+      ".agents/skills/nimi-app-lifecycle/references/release.md",
+      ".agents/skills/nimi-app-lifecycle/references/safety-declaration.md",
+      ".agents/skills/nimi-app-lifecycle/references/storefront.md",
+      ".agents/skills/nimi-app-lifecycle/references/sync-upstream.md",
+      ".agents/skills/nimi-app-lifecycle/references/upgrade-platform.md",
+      ".agents/skills/nimi-app-lifecycle/SKILL.md",
+      ".github/workflows/nimi-app-release.yml",
+      ".gitignore",
+      "licenses/nimi-app-template.txt",
+      "nimi.app.yaml",
+      "tsconfig.json",
+      "vite.config.ts"
+    ],
+    "appOwnedProductCode": [
+      "index.html",
+      "LICENSE",
+      "NIMI_APP.md",
+      "package.json",
+      "src/main.ts"
+    ]
+  },
+  "managedFileHashes": {
+    ".gitignore": {
+      "class": "scaffold-managed glue",
+      "sha256": "0061f5656789200c3713669effd685f2b1c086dfd39e661a1e7bb4df12144081"
+    },
+    "nimi.app.yaml": {
+      "class": "scaffold-managed glue",
+      "sha256": "a7b62e945805d0ec9ffa4e2be8da63893cad2588dc30e75b984323f9279111b9"
+    },
+    "tsconfig.json": {
+      "class": "scaffold-managed glue",
+      "sha256": "6e0dc398937614b84af1fc46ba6f5064e185723f96b0b7ffda09845e16f1a574"
+    },
+    "vite.config.ts": {
+      "class": "scaffold-managed glue",
+      "sha256": "a663d6fea7c5bf2ca7352b1416b0a16fcb0148ad551161cc2732b3ff86e701fb"
+    },
+    "licenses/nimi-app-template.txt": {
+      "class": "scaffold-managed glue",
+      "sha256": "cf0eeafde22cfb2bac629345505a16d3d4d2122980e3d83397baadcae71de545"
+    },
+    ".github/workflows/nimi-app-release.yml": {
+      "class": "scaffold-managed glue",
+      "sha256": "6f6df35250c90dfc7572f5cadd571ec717055fcd20e005e190409f3367225fd2"
+    },
+    ".agents/skills/nimi-app-lifecycle/SKILL.md": {
+      "class": "scaffold-managed glue",
+      "sha256": "3b18468b9d9a7edd1baac33516d4ccfaec377d7210faec2498b28a386e7f622b"
+    },
+    ".agents/skills/nimi-app-lifecycle/references/audit.md": {
+      "class": "scaffold-managed glue",
+      "sha256": "1c08d04e64142f5db085e36f1e221182af3ec6395d540d06cb6a0402172d8194"
+    },
+    ".agents/skills/nimi-app-lifecycle/references/create.md": {
+      "class": "scaffold-managed glue",
+      "sha256": "d1c2520e32bc5fc73c1c5b60ca299f40e34fe7e526ad3608387976e617a3ae29"
+    },
+    ".agents/skills/nimi-app-lifecycle/references/adapt.md": {
+      "class": "scaffold-managed glue",
+      "sha256": "d53146b5ff1fb39912f7768899150a6cdd42780ccffdc2086e9f549eae56e415"
+    },
+    ".agents/skills/nimi-app-lifecycle/references/platform-gaps.md": {
+      "class": "scaffold-managed glue",
+      "sha256": "f8a19dd89f5df9099657cc4d7b7bd7de830df6195d60c132efdc8b43c4930a1f"
+    },
+    ".agents/skills/nimi-app-lifecycle/references/upgrade-platform.md": {
+      "class": "scaffold-managed glue",
+      "sha256": "d9192efe96103ab88f4e2e4e897a523335c972bb394be6be2ae05b5851e88003"
+    },
+    ".agents/skills/nimi-app-lifecycle/references/sync-upstream.md": {
+      "class": "scaffold-managed glue",
+      "sha256": "79b5c4fb8fc21d240f875888a88becf122963a1d3a515105d00a84c2413f5b29"
+    },
+    ".agents/skills/nimi-app-lifecycle/references/safety-declaration.md": {
+      "class": "scaffold-managed glue",
+      "sha256": "bcb4cc7148f84c32570f33030eff258c16b38c3060980c67ef5eddc143662b4c"
+    },
+    ".agents/skills/nimi-app-lifecycle/references/storefront.md": {
+      "class": "scaffold-managed glue",
+      "sha256": "bc0006d24e8cc1f90c018088509fadb72dc5c942c16133baac898e8e0f588e16"
+    },
+    ".agents/skills/nimi-app-lifecycle/references/release.md": {
+      "class": "scaffold-managed glue",
+      "sha256": "b93e20189fc2f64b60b926db13597b679176523c2b3b0c1241d70866d2fd5cc4"
+    },
+    ".agents/skills/nimi-app-lifecycle/references/acceptance.md": {
+      "class": "scaffold-managed glue",
+      "sha256": "0a4fc61f6a26a55fa3cad7fc754af95c63fef68e616a6857c1146ff5f2b2f487"
+    }
+  },
+  "appOwnedInitialHashes": {
+    "LICENSE": {
+      "class": "app-owned product code"
+    },
+    "package.json": {
+      "class": "app-owned product code"
+    },
+    "NIMI_APP.md": {
+      "class": "app-owned product code"
+    },
+    "index.html": {
+      "class": "app-owned product code"
+    },
+    "src/main.ts": {
+      "class": "app-owned product code"
+    }
+  },
+  "dependencyMatrix": {
+    "npm": {
+      "@nimiplatform/sdk": "^0.24.0-rc.20.stage.7",
+      "@nimiplatform/app-shell": "^0.24.0-rc.32.stage.7",
+      "@nimiplatform/app-tools": "^0.16.0-rc.42.stage.7",
+      "@nimiplatform/nimi-coding": "0.7.1",
+      "@types/node": "^24.19.5",
+      "typescript": "^6.0.3",
+      "vite": "^8.4.2"
+    },
+    "toolchain": {
+      "node": ">=24.24.0 <25.0.0",
+      "pnpm": "10.34.9"
+    }
+  },
+  "semantics": {
+    "initRole": "developer-scaffold-initialization-after-install",
+    "nimicodingProjectionOwner": "@nimiplatform/nimi-coding",
+    "nimicodingApplyCommand": "pnpm exec nimicoding sync --apply --json",
+    "nimicodingCheckCommand": "pnpm exec nimicoding sync --check --json",
+    "syncAndCheckRole": "developer-scaffold-maintenance-only",
+    "lockfilePolicy": "author-install-generates-lockfile",
+    "ignoredVerificationArtifacts": [
+      "dist/"
+    ]
+  }
+}

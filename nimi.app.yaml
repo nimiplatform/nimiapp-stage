@@ -1,0 +1,84 @@
+schema_version: 2
+app_id: nimi.stage
+profile: standalone
+manifest_role: submitted-input
+carriers:
+  - managed-web
+  - web
+locales:
+  en:
+    display_name: Stage
+    summary: Create a character portrait, talk to a partner on stage, and produce video and audio.
+surface_tone: auto
+app_access:
+  - runtime.consume
+  - agent.local
+ai_slots:
+  - slot_id: portrait
+    capability_contract: video.portrait.animate
+    label: Portrait performance
+    required: false
+  - slot_id: dialogue
+    capability_contract: realtime.interact
+    label: Hosted conversation
+    required: false
+  - slot_id: transform
+    capability_contract: video.transform
+    label: Video transformation
+    required: false
+  - slot_id: upscale
+    capability_contract: video.upscale
+    label: Video super-resolution
+    required: false
+  - slot_id: image
+    capability_contract: image.generate
+    label: Portrait design
+    required: false
+  - slot_id: video
+    capability_contract: video.generate
+    label: Video generation
+    required: false
+  - slot_id: voiceover
+    capability_contract: audio.synthesize
+    label: Voice-over
+    required: false
+  - slot_id: clone
+    capability_contract: voice.create
+    label: Voice cloning
+    required: false
+  - slot_id: livevoice
+    capability_contract: voice.create
+    label: Live voice cloning
+    required: false
+  - slot_id: effects
+    capability_contract: audio.sound_effect.generate
+    label: Sound design
+    required: false
+storage_policy:
+  kind: nimi-mediated-default
+build:
+  output_dir: dist/renderer
+  targets:
+    desktop-universal:
+      payload_path: dist/managed-web
+      build_command: pnpm run build:managed
+    web:
+      payload_path: dist/renderer
+  build_command: pnpm run build
+  test_command: pnpm run test:app
+desktop:
+  window:
+    title_bar_style: hidden
+metadata:
+  icon: assets/app-icon.png
+local_development:
+  electron:
+    renderer_origin: http://127.0.0.1:1477
+  web:
+    origin: ""
+    redirect_uri: ""
+    client_id: ""
+    realm_environment_id: production
+    realm_url: https://realm.nimi.ai
+    official_web_url: https://nimi.ai
+    command: pnpm run dev:web-renderer

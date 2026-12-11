@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stage</title>
+  </head>
+  <body>
+    <nimi-shell></nimi-shell>
+    <header>
+      <strong class="brand">Stage</strong>
+      <nav aria-label="Workspace">
+        <button id="live-tab" aria-current="page">Live performance</button><button id="studio-tab">Production</button>
+      </nav>
+      <nimi-status-pill></nimi-status-pill>
+    </header>
+    <main>
+      <section id="live-panel" aria-labelledby="live-heading">
+        <h1 id="live-heading">Live performance</h1>
+        <div class="columns">
+          <div>
+            <div class="screen">
+              <img id="portrait-preview" alt="Selected portrait" hidden /><video
+                id="performance"
+                autoplay
+                playsinline
+              ></video>
+              <p id="no-portrait">Choose a portrait to take the stage.</p>
+            </div>
+            <div class="transport">
+              <button id="start" class="primary" disabled>Go live</button
+              ><button id="hangup" disabled>End session</button
+              ><span id="live-status" role="status">Connecting to Nimi…</span>
+            </div>
+          </div>
+          <aside>
+            <h2>Cast</h2>
+            <label
+              >Performance<select id="live-mode">
+                <option value="partner">Nimi partner conversation</option>
+                <option value="hosted-conversation">Hosted model conversation</option>
+                <option value="camera-transform">Live camera edit</option>
+              </select></label
+            >
+            <label id="direction-field" hidden
+              >Direction<textarea id="direction" rows="2">Speak naturally and keep answers short.</textarea>
+            </label>
+            <label id="cloud-voice-field" hidden>Live voice asset ID (optional)<input id="cloud-voice" /></label>
+            <label id="edit-field" hidden
+              >Camera operation<select id="edit-op">
+                <option value="background_replacement">Replace background</option>
+                <option value="virtual_tryon">Try on clothing</option>
+                <option value="style_transfer">Transfer style</option>
+                <option value="subject_replacement">Replace subject</option>
+              </select></label
+            >
+            <label>Partner<select id="partner"></select></label>
+            <label>Portrait image<input id="portrait" type="file" accept="image/png,image/jpeg,image/webp" /></label>
+            <div class="row">
+              <button id="create-portrait" type="button">Generate a portrait</button
+              ><nimi-model-pill slot-id="portrait"></nimi-model-pill>
+            </div>
+            <button id="publish-device" type="button" hidden>Enable microphone</button>
+            <details>
+              <summary>Change the live scene</summary>
+              <label
+                >Change<select id="scene-kind">
+                  <option value="garment">Clothing</option>
+                  <option value="object">Handheld object</option>
+                  <option value="background">Background</option>
+                </select></label
+              ><label
+                >Reference image<input id="scene-image" type="file" accept="image/png,image/jpeg,image/webp" /></label
+              ><label>Direction<input id="scene-note" /></label
+              ><button id="apply-scene" type="button" disabled>Apply reference</button>
+            </details>
+            <h2>Conversation</h2>
+            <ol id="dialogue" aria-live="polite"></ol>
+            <form id="composer">
+              <label>Your message<textarea id="message" rows="2" required></textarea></label>
+              <div class="row">
+                <button id="send" class="primary" aria-keyshortcuts="Control+Enter Meta+Enter" title="Send (Ctrl+Enter or ⌘+Enter)" disabled>Send</button
+                ><button id="record" type="button" disabled>Speak</button
+                ><button id="interrupt" type="button" aria-keyshortcuts="Escape" title="Interrupt (Esc)" disabled>Interrupt</button>
+              </div>
+            </form>
+            <details id="recorded-input">
+              <summary>Use a recorded question</summary>
+              <label>Question recording<input id="question-audio" type="file" accept="audio/wav,audio/mpeg,audio/webm,audio/mp4" /></label>
+              <button type="button" id="transcribe-question" disabled>Transcribe recording</button>
+            </details>
+            <p class="note">Live use can consume credits until the session ends.</p>
+          </aside>
+        </div>
+      </section>
+      <section id="studio-panel" aria-labelledby="studio-heading" hidden>
+        <h1 id="studio-heading">Production</h1>
+        <div class="columns studio">
+          <form id="job-form">
+            <label
+              >Make<select id="job-kind">
+                <option value="image">Character portrait</option>
+                <option value="video">Short video</option>
+                <option value="speech">Voice-over</option>
+                <option value="voice">Clone a voice</option>
+                <option value="sfx">Sound effect</option>
+                <option value="portrait">Offline portrait performance</option>
+                <option value="edit">Edit video or lip sync</option>
+                <option value="upscale">Upscale video</option>
+              </select></label
+            >
+            <div id="job-fields"></div>
+            <div class="row">
+              <button class="primary" id="submit-job" disabled>Create</button
+              ><button id="cancel-job" type="button" disabled>Cancel job</button><span id="job-model"></span>
+            </div>
+            <p id="job-status" role="status"></p>
+          </form>
+          <div class="delivery">
+            <h2>Result</h2>
+            <div id="result">Completed media appears here.</div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

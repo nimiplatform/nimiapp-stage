@@ -1,0 +1,46 @@
+{
+  "name": "nimiapp-stage",
+  "version": "0.1.7",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=24.24.0 <25.0.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  },
+  "scripts": {
+    "dev": "nimi-app dev --shell electron",
+    "dev:renderer": "vite --host 127.0.0.1 --port 1477 --strictPort",
+    "dev:shell": "nimi-app dev",
+    "dev:web-renderer": "vite",
+    "init": "nimi-app init",
+    "sync": "nimi-app sync",
+    "check": "nimi-app check",
+    "test": "nimi-app test",
+    "test:app": "tsc --noEmit && tsx --test test/*.test.mjs",
+    "app:build": "nimi-app build",
+    "pack": "nimi-app pack",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "build:release": "tsc --noEmit && vite build --mode web-release",
+    "build:managed": "tsc --noEmit && vite build --outDir dist/managed-web"
+  },
+  "dependencies": {
+    "@nimiplatform/app-shell": "^0.24.0-rc.32.stage.7",
+    "@nimiplatform/kit": "^0.24.0-rc.32.stage.7",
+    "@nimiplatform/sdk": "^0.24.0-rc.20.stage.7"
+  },
+  "devDependencies": {
+    "@nimiplatform/app-tools": "^0.16.0-rc.42.stage.7",
+    "@nimiplatform/nimi-coding": "0.7.1",
+    "@types/node": "^24.19.5",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.2"
+  }
+}

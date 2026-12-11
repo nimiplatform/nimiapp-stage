@@ -1,0 +1,239 @@
+:root {
+  color-scheme: light;
+  font:
+    15px/1.5 'Segoe UI',
+    system-ui,
+    sans-serif;
+  color: #241e24;
+  background: #f7f4ef;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #b54f39;
+  outline-offset: 3px;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  border-bottom: 1px solid #d4cec6;
+  padding: 18px clamp(18px, 5vw, 80px);
+  flex-wrap: wrap;
+}
+.brand {
+  font:
+    700 30px/1 Georgia,
+    serif;
+  letter-spacing: -2px;
+}
+nav {
+  display: flex;
+  gap: 8px;
+}
+header nimi-status-pill {
+  margin-left: auto;
+}
+button {
+  border: 1px solid #baafa8;
+  border-radius: 5px;
+  padding: 8px 14px;
+  color: inherit;
+  background: #fffdfa;
+}
+nav button {
+  border: 0;
+  background: none;
+  color: #594d51;
+}
+nav button[aria-current] {
+  border-bottom: 2px solid #a63c29;
+  border-radius: 0;
+  color: #321f20;
+}
+button.primary {
+  background: #873724;
+  color: white;
+  border-color: transparent;
+}
+button.primary:hover:enabled {
+  background: #702b1b;
+}
+main {
+  max-width: 1480px;
+  margin: auto;
+  padding: 20px clamp(18px, 5vw, 80px) 60px;
+}
+h1,
+h2 {
+  font-family: Georgia, serif;
+  font-weight: 500;
+}
+h1 {
+  font-size: clamp(36px, 5vw, 64px);
+  line-height: 1.05;
+  letter-spacing: -0.05em;
+  margin: 24px 0 25px;
+}
+h2 {
+  font-size: 26px;
+  margin: 0 0 16px;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(265px, 1fr);
+  gap: clamp(18px, 3vw, 50px);
+}
+.screen {
+  aspect-ratio: 4/3;
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 7px;
+  background: radial-gradient(ellipse at 45% 5%, #4c3941, #231c25 75%);
+  color: #eee5e0;
+}
+.screen img,
+.screen video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.screen video:not([data-live]) {
+  visibility: hidden;
+}
+.screen p {
+  position: relative;
+  text-align: center;
+  padding: 1em;
+}
+.transport,
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.transport {
+  margin-top: 16px;
+}
+.transport span {
+  flex: 1;
+  min-width: 120px;
+  font-size: 13px;
+}
+aside {
+  border-left: 1px solid #d2c9c2;
+  padding-left: clamp(12px, 2.4vw, 32px);
+}
+aside h2:not(:first-child) {
+  border-top: 1px solid #d2c9c2;
+  padding-top: 18px;
+  margin-top: 20px;
+}
+label {
+  display: grid;
+  font-weight: 600;
+  gap: 5px;
+  margin-bottom: 13px;
+}
+input,
+select,
+textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #bfb5ae;
+  border-radius: 4px;
+  background: #fffdfa;
+  color: #30282c;
+  font-weight: 400;
+}
+textarea {
+  resize: vertical;
+}
+ol {
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  max-height: 275px;
+  overflow: auto;
+}
+li {
+  padding: 6px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+li strong {
+  margin-right: 8px;
+}
+.note,
+#job-status {
+  font-size: 13px;
+  color: #625753;
+}
+.delivery {
+  border-left: 1px solid #d2c9c2;
+  padding-left: 24px;
+}
+#result img,
+#result video,
+#result audio {
+  display: block;
+  max-width: 100%;
+  max-height: 420px;
+  margin-bottom: 12px;
+}
+#result a {
+  color: #813b2c;
+  margin-right: 12px;
+}
+section[hidden],
+*[hidden] {
+  display: none !important;
+}
+@media (max-width: 760px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+  .screen {
+    aspect-ratio: 16/10;
+  }
+  aside,
+  .delivery {
+    border-left: 0;
+    border-top: 1px solid #d2c9c2;
+    padding: 18px 0 0;
+  }
+  header {
+    gap: 10px;
+  }
+  header nimi-status-pill {
+    margin-left: 0;
+  }
+  .transport span {
+    flex-basis: 100%;
+  }
+}
