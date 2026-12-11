@@ -12,7 +12,6 @@
       <nav aria-label="Workspace">
         <button id="live-tab" aria-current="page">Live performance</button><button id="studio-tab">Production</button>
       </nav>
-      <nimi-status-pill></nimi-status-pill>
     </header>
     <main>
       <section id="live-panel" aria-labelledby="live-heading">
@@ -30,8 +29,9 @@
             <div class="transport">
               <button id="start" class="primary" disabled>Go live</button
               ><button id="hangup" disabled>End session</button
-              ><span id="live-status" role="status">Connecting to Nimi…</span>
+              ><span id="live-status" role="status">Opening Stage…</span>
             </div>
+            <p class="note">Live sessions can use credits until they end.</p>
           </div>
           <aside>
             <h2>Cast</h2>
@@ -43,8 +43,9 @@
               </select></label
             >
             <label id="direction-field" hidden
-              >Direction<textarea id="direction" rows="2">Speak naturally and keep answers short.</textarea>
+              >Character and speaking style<textarea id="direction" rows="2">Speak naturally and keep answers short.</textarea>
             </label>
+            <label id="camera-direction-field" hidden>Camera direction<textarea id="camera-direction" rows="2" placeholder="Describe what should change in the frame."></textarea></label>
             <label id="cloud-voice-field" hidden>Live voice asset ID (optional)<input id="cloud-voice" /></label>
             <label id="edit-field" hidden
               >Camera operation<select id="edit-op">
@@ -55,11 +56,8 @@
               </select></label
             >
             <label>Partner<select id="partner"></select></label>
-            <label>Portrait image<input id="portrait" type="file" accept="image/png,image/jpeg,image/webp" /></label>
-            <div class="row">
-              <button id="create-portrait" type="button">Generate a portrait</button
-              ><nimi-model-pill slot-id="portrait"></nimi-model-pill>
-            </div>
+            <label id="portrait-field">Portrait image<input id="portrait" type="file" accept="image/png,image/jpeg,image/webp" /></label>
+            <button id="create-portrait" type="button">Generate a portrait</button>
             <button id="publish-device" type="button" hidden>Enable microphone</button>
             <details>
               <summary>Change the live scene</summary>
@@ -74,7 +72,7 @@
               ><label>Direction<input id="scene-note" /></label
               ><button id="apply-scene" type="button" disabled>Apply reference</button>
             </details>
-            <h2>Conversation</h2>
+            <h2 id="dialogue-heading">Conversation</h2>
             <ol id="dialogue" aria-live="polite"></ol>
             <form id="composer">
               <label>Your message<textarea id="message" rows="2" required></textarea></label>
@@ -89,7 +87,6 @@
               <label>Question recording<input id="question-audio" type="file" accept="audio/wav,audio/mpeg,audio/webm,audio/mp4" /></label>
               <button type="button" id="transcribe-question" disabled>Transcribe recording</button>
             </details>
-            <p class="note">Live use can consume credits until the session ends.</p>
           </aside>
         </div>
       </section>
@@ -112,7 +109,7 @@
             <div id="job-fields"></div>
             <div class="row">
               <button class="primary" id="submit-job" disabled>Create</button
-              ><button id="cancel-job" type="button" disabled>Cancel job</button><span id="job-model"></span>
+              ><button id="cancel-job" type="button" disabled>Cancel job</button>
             </div>
             <p id="job-status" role="status"></p>
           </form>

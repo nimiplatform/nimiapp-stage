@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { performanceRequirement } from '../src/performance-setup.ts';
 import { upload } from '../src/production.ts';
 
 test('recorded WAV uploads preserve the file bytes and the session cancellation signal', async () => {
@@ -18,4 +19,17 @@ test('recorded WAV uploads preserve the file bytes and the session cancellation 
   assert.equal((await upload(client, file, controller.signal)).artifactId, 'voice');
   controller.abort();
   await assert.rejects(upload(client, file, controller.signal), { name: 'AbortError' });
+});
+
+test('camera edits require a direction and no portrait or partner', () => {
+  assert.match(performanceRequirement('camera-transform', true, true, '  '), /camera edit/);
+  assert.equal(performanceRequirement('camera-transform', false, false, 'Snowy hills'), null);
+});
+
+test('a missing partner does not block a hosted conversation', () => {
+  assert.match(performanceRequirement('partner', true, false, ''), /partner/);
+  assert.equal(performanceRequirement('partner', true, true, ''), null);
+  assert.match(performanceRequirement('hosted-conversation', false, false, 'Storyteller'), /portrait/);
+  assert.match(performanceRequirement('hosted-conversation', true, false, ''), /character/);
+  assert.equal(performanceRequirement('hosted-conversation', true, false, 'Storyteller'), null);
 });

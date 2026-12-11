@@ -5,7 +5,7 @@ Bring a portrait to life with a Nimi partner. Send a message or record a questio
 ## Start a performance
 
 1. Connect Stage to your Runtime and add a partner in Nimi Home.
-2. Choose an implementation for **Portrait performance** in the Nimi menu. The partner’s language and voice follow the partner settings in Home.
+2. Use the Nimi button on the side to choose a model for **Portrait performance**. The partner’s language and voice follow the partner settings in Home.
 3. Import a single-person portrait, or generate one in **Production** and choose **Use on stage**.
 4. Select the partner and choose **Go live**. Use **Speak** to record a question, or select an existing audio file under **Use a recorded question** and choose **Transcribe recording**. Review the transcript before sending it.
 5. **Interrupt** pauses local playback and closes the old reply’s input. Conversation continues in the same room. The media service can still have a short tail of old audio buffered.
@@ -19,6 +19,6 @@ Open **Production** to generate a portrait, synthesize or clone a voice, animate
 
 ## Files and costs
 
-Stage sends portraits, voice samples, prompts and video to the implementation selected for that task. Cloud jobs and live performance can use provider credits. Partner voice input captures audio only while recording. Hosted microphone and camera capture continue until the session closes. A cloned voice may expire or be restricted to its selected purpose.
+Stage sends portraits, voice samples, prompts and video to the service selected for that task. Cloud jobs and live performance can use provider credits. Partner voice input captures audio only while recording. Hosted microphone and camera capture continue until the session closes. A cloned voice may expire or be restricted to its selected purpose.
 
-If a model is missing, open its picker and choose an available implementation in Home. If a live session has no confirmed closing receipt, check the provider’s usage record before opening another one.
+If a model is missing, use the Nimi button on the side to select one for that task. If a live session has no confirmed closing receipt, check the provider’s usage record before opening another one.

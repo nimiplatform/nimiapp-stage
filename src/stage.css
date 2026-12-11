@@ -51,9 +51,6 @@ nav {
   display: flex;
   gap: 8px;
 }
-header nimi-status-pill {
-  margin-left: auto;
-}
 button {
   border: 1px solid #baafa8;
   border-radius: 5px;
@@ -229,9 +226,6 @@ section[hidden],
   }
   header {
     gap: 10px;
-  }
-  header nimi-status-pill {
-    margin-left: 0;
   }
   .transport span {
     flex-basis: 100%;

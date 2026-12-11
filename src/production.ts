@@ -221,11 +221,6 @@ export function production(
   }
   function fields() {
     byId('job-fields').innerHTML = inputs[kind.value]!;
-    const pill = document.createElement('nimi-model-pill');
-    pill.setAttribute('slot-id', slots[kind.value]!);
-    byId('job-model').replaceChildren(pill);
-    const voiceScope = form.querySelector<HTMLSelectElement>('[name=voiceScope]');
-    if (voiceScope) voiceScope.onchange = () => pill.setAttribute('slot-id', voiceScope.value);
   }
   kind.onchange = fields;
   fields();
@@ -260,6 +255,8 @@ export function production(
       signal.throwIfAborted();
       if (observed.job.status !== 'completed')
         throw new Error(observed.job.reasonDetail || observed.job.reasonCode || observed.job.status);
+      const artifact = observed.job.artifacts[0];
+      if (!artifact && !observed.asset?.voiceAssetId) throw new Error('The job ended without a file or voice ID.');
       if (resultUrl) URL.revokeObjectURL(resultUrl);
       resultUrl = '';
       output.replaceChildren();
@@ -270,7 +267,6 @@ export function production(
           (observed.asset.expiresAt
             ? ' · Expires ' + new Date(Number(observed.asset.expiresAt.seconds) * 1000).toLocaleString()
             : '');
-      const artifact = observed.job.artifacts[0];
       if (artifact) {
         const file = await client.ai.artifacts.read(artifact.artifactId);
         signal.throwIfAborted();
@@ -332,8 +328,11 @@ export function production(
       controls();
     },
     portrait() {
-      kind.value = 'image';
-      fields();
+      if (busy) return;
+      if (kind.value !== 'image') {
+        kind.value = 'image';
+        fields();
+      }
       form.querySelector('textarea')?.focus();
     },
   };

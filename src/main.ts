@@ -4,6 +4,7 @@ import { MicrophoneTake } from './audio';
 import { PartnerPerformance } from './partner';
 import { CloudPerformance, type SceneKind } from './cloud-performance';
 import { byId, production, upload } from './production';
+import { performanceRequirement } from './performance-setup';
 import './stage.css';
 
 async function main() {
@@ -24,7 +25,21 @@ async function main() {
   const transcribeRecording = byId<HTMLButtonElement>('transcribe-question');
   let references: Awaited<ReturnType<NimiAppRuntimeClient['agents']['listReferences']>> = [];
   const mode = byId<HTMLSelectElement>('live-mode'),
-    direction = byId<HTMLTextAreaElement>('direction');
+    characterDirection = byId<HTMLTextAreaElement>('direction'),
+    cameraDirection = byId<HTMLTextAreaElement>('camera-direction');
+  const direction = () => mode.value === 'camera-transform' ? cameraDirection.value : characterDirection.value;
+  const requirement = () => performanceRequirement(mode.value, Boolean(portraitId), Boolean(select.value), direction());
+  let partnerStatus = 'Loading partners…';
+  function showSetup() {
+    if (live || opening || ending || !shell.scope) return;
+    if (mode.value === 'partner' && !select.value) {
+      liveStatus.textContent = partnerStatus;
+      return;
+    }
+    liveStatus.textContent = requirement() ?? (mode.value === 'camera-transform'
+      ? 'Go live, then enable your camera.'
+      : 'Ready to go live.');
+  }
   const device = byId<HTMLButtonElement>('publish-device'),
     scene = byId<HTMLButtonElement>('apply-scene');
   let live: PartnerPerformance | CloudPerformance | null = null,
@@ -50,14 +65,20 @@ async function main() {
       changing = Boolean(opening || ending);
     const partnerMode = mode.value === 'partner',
       camera = mode.value === 'camera-transform';
-    start.disabled =
-      !connected ||
-      (!portraitId && !camera) ||
-      (partnerMode && !select.value) ||
-      (!partnerMode && !direction.value.trim()) ||
-      changing ||
-      Boolean(live);
-    byId('direction-field').hidden = partnerMode;
+    start.disabled = !connected || Boolean(requirement()) || changing || Boolean(live);
+    byId('direction-field').hidden = mode.value !== 'hosted-conversation';
+    byId('camera-direction-field').hidden = !camera;
+    byId('portrait-field').hidden = camera;
+    byId('create-portrait').hidden = camera;
+    byId('dialogue-heading').hidden = camera;
+    dialogue.hidden = camera;
+    preview.hidden = camera || !portraitId;
+    const stageHint = byId('no-portrait');
+    stageHint.hidden = Boolean(live) || (!camera && Boolean(portraitId));
+    stageHint.textContent = camera ? 'Your camera stays off until you enable it.' : 'Choose a portrait to take the stage.';
+    characterDirection.disabled = cameraDirection.disabled = changing || Boolean(live);
+    byId<HTMLInputElement>('cloud-voice').disabled = changing || Boolean(live);
+    byId<HTMLSelectElement>('edit-op').disabled = changing || Boolean(live);
     byId('recorded-input').hidden = !partnerMode;
     transcribeRecording.disabled =
       !(live instanceof PartnerPerformance) || changing || startingMic || Boolean(recording) || !questionAudio.files?.length;
@@ -99,9 +120,9 @@ async function main() {
     previewUrl = url;
     portraitId = id;
     preview.src = url;
-    preview.hidden = false;
-    byId('no-portrait').hidden = true;
+    if (mode.value === 'camera-transform') mode.value = 'partner';
     controls();
+    showSetup();
     tab('live');
   }
   const studio = production(() => shell.scope, selectPortrait);
@@ -143,7 +164,7 @@ async function main() {
               scope.client,
               mode.value as 'hosted-conversation' | 'camera-transform',
               portraitId,
-              direction.value.trim(),
+              direction().trim(),
               byId<HTMLSelectElement>('edit-op').value as
                 'style_transfer' | 'virtual_tryon' | 'subject_replacement' | 'background_replacement',
               video,
@@ -155,7 +176,9 @@ async function main() {
       liveStatus.textContent =
         mode.value === 'partner'
           ? 'Live · ready for your message'
-          : 'Connected · enable capture to publish your device';
+          : mode.value === 'camera-transform'
+            ? 'Live · enable your camera to start editing.'
+            : 'Live · type a message or enable your microphone.';
     } catch (error) {
       if (!scope.signal.aborted) report(error);
     } finally {
@@ -207,15 +230,10 @@ async function main() {
     }
     controls();
   };
-  select.onchange = controls;
-  mode.onchange = () => {
-    direction.value =
-      mode.value === 'camera-transform'
-        ? 'Replace the background with a small theatre stage.'
-        : 'Speak naturally and keep answers short.';
+  select.onchange = mode.onchange = characterDirection.oninput = cameraDirection.oninput = () => {
     controls();
+    showSetup();
   };
-  direction.oninput = controls;
   device.onclick = async () => {
     if (!(live instanceof CloudPerformance) || publishing) return;
     const current = live;
@@ -282,7 +300,10 @@ async function main() {
       await current.send(text);
       if (current instanceof CloudPerformance) log('You', text);
     } catch (error) {
-      if (current === live) report(error);
+      if (current === live) {
+        if (!message.value) message.value = text;
+        report(error);
+      }
     } finally {
       if (current === live) {
         turnBusy = false;
@@ -354,11 +375,12 @@ async function main() {
   async function bind() {
     const scope = shell.scope;
     references = [];
+    partnerStatus = 'Loading partners…';
     select.replaceChildren();
     studio.reset();
     controls();
     if (!scope) {
-      liveStatus.textContent = 'Connect to your Nimi Runtime to begin.';
+      liveStatus.textContent = 'Use the Nimi button on the side to reconnect.';
       return;
     }
     const cancel = () => {
@@ -375,17 +397,19 @@ async function main() {
       controls();
     };
     scope.signal.addEventListener('abort', cancel, { once: true });
+    showSetup();
     try {
       const partners = await scope.client.agents.listReferences();
       if (scope.signal.aborted) return;
       references = partners;
       for (const p of partners) select.add(new Option(p.displayName, p.agentHandle));
-      liveStatus.textContent = partners.length
-        ? 'Choose a portrait and go live.'
-        : 'Add a partner in Nimi Home to begin.';
+      partnerStatus = 'Add a partner in Nimi Home or switch to hosted conversation.';
       controls();
-    } catch (error) {
-      if (!scope.signal.aborted) report(error);
+      showSetup();
+    } catch {
+      if (scope.signal.aborted) return;
+      partnerStatus = 'Could not load partners. Check your connection or switch modes.';
+      showSetup();
     }
   }
   window.addEventListener('pagehide', () => {
