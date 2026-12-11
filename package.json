@@ -31,12 +31,13 @@
     "build:managed": "tsc --noEmit && vite build --outDir dist/managed-web"
   },
   "dependencies": {
-    "@nimiplatform/app-shell": "^0.24.0-rc.32.stage.7",
-    "@nimiplatform/kit": "^0.24.0-rc.32.stage.7",
-    "@nimiplatform/sdk": "^0.24.0-rc.20.stage.7"
+    "aliyun-rtc-sdk": "^7.3.9",
+    "@nimiplatform/app-shell": "^0.25.0-rc.1",
+    "@nimiplatform/kit": "^0.25.0-rc.2",
+    "@nimiplatform/sdk": "^0.25.0-rc.1"
   },
   "devDependencies": {
-    "@nimiplatform/app-tools": "^0.16.0-rc.42.stage.7",
+    "@nimiplatform/app-tools": "^0.16.0-rc.43",
     "@nimiplatform/nimi-coding": "0.7.1",
     "@types/node": "^24.19.5",
     "tsx": "^4.23.15",

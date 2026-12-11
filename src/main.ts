@@ -117,7 +117,7 @@ async function main() {
       pending = ++pendingPortrait;
     if (!file || !scope) return;
     try {
-      const asset = await upload(scope.client, file);
+      const asset = await upload(scope.client, file, scope.signal);
       if (scope.signal.aborted || pending !== pendingPortrait) return;
       selectPortrait(asset.artifactId, URL.createObjectURL(file));
     } catch (error) {
@@ -177,16 +177,10 @@ async function main() {
     controls();
     liveStatus.textContent = 'Ending the session…';
     try {
-      const bill = await current.close();
-      if (!bill.ended) throw new Error('The provider has not confirmed that the session ended.');
+      const receipt = await current.close();
+      if (!receipt.ended) throw new Error('The provider has not confirmed that the session ended.');
       if (live === current) live = null;
-      liveStatus.textContent = [
-        'Ended',
-        bill.billedSeconds !== undefined ? bill.billedSeconds + ' billed seconds' : '',
-        bill.creditsCost !== undefined ? bill.creditsCost + ' credits' : '',
-      ]
-        .filter(Boolean)
-        .join(' · ');
+      liveStatus.textContent = 'Ended';
     } catch (error) {
       report(error);
     } finally {
@@ -250,7 +244,7 @@ async function main() {
     scene.disabled = true;
     liveStatus.textContent = 'Applying the scene reference…';
     try {
-      const result = await upload(scope.client, file);
+      const result = await upload(scope.client, file, scope.signal);
       if (current !== live) return;
       await current.changeScene(
         byId<HTMLSelectElement>('scene-kind').value as SceneKind,

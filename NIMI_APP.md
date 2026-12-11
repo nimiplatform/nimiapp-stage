@@ -9,7 +9,7 @@ Bring a portrait to life with a Nimi partner. Send a message or record a questio
 3. Import a single-person portrait, or generate one in **Production** and choose **Use on stage**.
 4. Select the partner and choose **Go live**. Use **Speak** to record a question, or select an existing audio file under **Use a recorded question** and choose **Transcribe recording**. Review the transcript before sending it.
 5. **Interrupt** pauses local playback and closes the old reply’s input. Conversation continues in the same room. The media service can still have a short tail of old audio buffered.
-6. Choose **End session**. Stage displays confirmed closure and the usage figures supplied by the service.
+6. Choose **End session**. Stage shows when the service confirms the session has ended. For billing details, check the service’s usage record.
 
 **Hosted model conversation** uses the selected real-time model for the character’s answers. Choose a portrait, write a persona and open the session. Type a message or enable the microphone. **Live camera edit** sends the camera feed to your selected video transformation model after you enable the camera. Both modes can apply reference images while live.
 

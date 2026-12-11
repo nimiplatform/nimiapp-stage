@@ -1,11 +1,11 @@
 import type { NimiAppRuntimeClient, NimiLocalAppAgentHandle } from '@nimiplatform/sdk/app';
 import { extractNimiErrorFields } from '@nimiplatform/sdk';
-import { joinAvatarPresentation, type AvatarPresentationPlayer } from '@nimiplatform/kit/features/avatar/runtime';
+import { joinAvatarPresentation, type AvatarPresentationPlayer } from '@nimiplatform/kit/features/avatar/visual-presentation';
 import { microphoneWav, speechPCM } from './audio';
 
 type Conversation = NimiAppRuntimeClient['conversation'];
 type Anchor = { agentHandle: NimiLocalAppAgentHandle; conversationAnchorId: string };
-type Bill = Awaited<ReturnType<NimiAppRuntimeClient['ai']['visualSessions']['close']>>;
+type CloseReceipt = Awaited<ReturnType<NimiAppRuntimeClient['ai']['visualSessions']['close']>>;
 type Message = (speaker: 'You' | 'Partner', text: string) => void;
 
 export class PartnerPerformance {
@@ -238,7 +238,7 @@ export class PartnerPerformance {
     });
   }
 
-  async close(): Promise<Bill> {
+  async close(): Promise<CloseReceipt> {
     this.closed = true;
     this.turn?.abort();
     this.player.suspend();

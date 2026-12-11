@@ -75,10 +75,5 @@ local_development:
   electron:
     renderer_origin: http://127.0.0.1:1477
   web:
-    origin: ""
-    redirect_uri: ""
-    client_id: ""
-    realm_environment_id: production
-    realm_url: https://realm.nimi.ai
-    official_web_url: https://nimi.ai
     command: pnpm run dev:web-renderer
+public_slug: stage

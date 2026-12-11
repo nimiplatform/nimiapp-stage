@@ -82,11 +82,11 @@
     },
     ".github/workflows/nimi-app-release.yml": {
       "class": "scaffold-managed glue",
-      "sha256": "6f6df35250c90dfc7572f5cadd571ec717055fcd20e005e190409f3367225fd2"
+      "sha256": "301a8305911a0d58f8fba68710bceb4255ae36a8533ef0e9f1ff507805097ad7"
     },
     ".agents/skills/nimi-app-lifecycle/SKILL.md": {
       "class": "scaffold-managed glue",
-      "sha256": "3b18468b9d9a7edd1baac33516d4ccfaec377d7210faec2498b28a386e7f622b"
+      "sha256": "c91965d9e7f97ae828426a453593773d5d7188a3f1523b384515c4d09fe88f33"
     },
     ".agents/skills/nimi-app-lifecycle/references/audit.md": {
       "class": "scaffold-managed glue",
@@ -98,7 +98,7 @@
     },
     ".agents/skills/nimi-app-lifecycle/references/adapt.md": {
       "class": "scaffold-managed glue",
-      "sha256": "d53146b5ff1fb39912f7768899150a6cdd42780ccffdc2086e9f549eae56e415"
+      "sha256": "d84ac00b8adf12f1444dbb5a453f809c11c5c6c0eedfab2addcfb36c34ab1ef0"
     },
     ".agents/skills/nimi-app-lifecycle/references/platform-gaps.md": {
       "class": "scaffold-managed glue",
@@ -106,7 +106,7 @@
     },
     ".agents/skills/nimi-app-lifecycle/references/upgrade-platform.md": {
       "class": "scaffold-managed glue",
-      "sha256": "d9192efe96103ab88f4e2e4e897a523335c972bb394be6be2ae05b5851e88003"
+      "sha256": "b852f8510ae463697202f351b9449ea48687626824f4b2529cd0ca521c546092"
     },
     ".agents/skills/nimi-app-lifecycle/references/sync-upstream.md": {
       "class": "scaffold-managed glue",
@@ -144,21 +144,6 @@
     },
     "src/main.ts": {
       "class": "app-owned product code"
-    }
-  },
-  "dependencyMatrix": {
-    "npm": {
-      "@nimiplatform/sdk": "^0.24.0-rc.20.stage.7",
-      "@nimiplatform/app-shell": "^0.24.0-rc.32.stage.7",
-      "@nimiplatform/app-tools": "^0.16.0-rc.42.stage.7",
-      "@nimiplatform/nimi-coding": "0.7.1",
-      "@types/node": "^24.19.5",
-      "typescript": "^6.0.3",
-      "vite": "^8.4.2"
-    },
-    "toolchain": {
-      "node": ">=24.24.0 <25.0.0",
-      "pnpm": "10.34.9"
     }
   },
   "semantics": {

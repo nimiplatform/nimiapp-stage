@@ -1,9 +1,9 @@
 import type { NimiAppRuntimeClient } from '@nimiplatform/sdk/app';
-import { joinAvatarPresentation, type AvatarPresentationPlayer } from '@nimiplatform/kit/features/avatar/runtime';
+import { joinAvatarPresentation, type AvatarPresentationPlayer } from '@nimiplatform/kit/features/avatar/visual-presentation';
 
 export type SceneKind = 'garment' | 'object' | 'background';
 type Mode = 'hosted-conversation' | 'camera-transform';
-type SceneOperation = 'style_transfer' | 'virtual_tryon' | 'subject_replacement' | 'background_replacement';
+type SceneTransform = 'style_transfer' | 'virtual_tryon' | 'subject_replacement' | 'background_replacement';
 export class CloudPerformance {
   private sequence = 0;
   private closed = false;
@@ -20,14 +20,14 @@ export class CloudPerformance {
     mode: Mode,
     portraitArtifactId: string,
     prompt: string,
-    operation: SceneOperation,
+    transformKind: SceneTransform,
     video: HTMLVideoElement,
     signal: AbortSignal,
     voiceAssetId?: string,
   ) {
     const opened = await client.ai.visualSessions.open(
       mode === 'camera-transform'
-        ? { mode, instruction: prompt, operation, selection: { slotId: 'transform' } }
+        ? { mode, instruction: prompt, transformKind, selection: { slotId: 'transform' } }
         : {
             mode,
             persona: prompt,
@@ -68,13 +68,13 @@ export class CloudPerformance {
   }
   async changeScene(referenceKind: SceneKind, imageArtifactId: string, instruction: string) {
     if (this.mode === 'camera-transform') {
-      const operation = (
+      const transformKind = (
         { garment: 'virtual_tryon', object: 'subject_replacement', background: 'background_replacement' } as const
       )[referenceKind];
       await this.client.ai.visualSessions.append({
         ...this.scope(),
         kind: 'camera-edit',
-        operation,
+        transformKind,
         instruction,
         imageArtifactIds: [imageArtifactId],
       });
@@ -91,11 +91,11 @@ export class CloudPerformance {
   async close() {
     this.closed = true;
     this.player.suspend();
-    const [bill] = await Promise.all([
+    const [receipt] = await Promise.all([
       this.client.ai.visualSessions.close({ visualSessionId: this.visualSessionId }),
       this.player.close(),
     ]);
-    return bill;
+    return receipt;
   }
   private scope() {
     if (this.closed) throw new Error('The performance has ended.');

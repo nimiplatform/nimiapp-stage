@@ -1,6 +1,5 @@
 import type {
   NimiAppRuntimeClient,
-  NimiLocalAppArtifactUploadMime,
   NimiLocalAppScenarioJobSpec,
 } from '@nimiplatform/sdk/app';
 
@@ -32,13 +31,14 @@ const inputs: Record<string, string> = {
   sfx: '<label>Sound description<textarea name="prompt" rows="2"></textarea></label><label>Timed events, one per line (start, end, sound)<textarea name="cues" placeholder="0, 1, footsteps on wood"></textarea></label><label>Duration (seconds)<input name="duration" type="number" min="2" max="10" value="3"></label>',
 };
 
-export async function upload(client: NimiAppRuntimeClient, file: File) {
+export async function upload(client: NimiAppRuntimeClient, file: File, signal: AbortSignal) {
   const mime = file.type === 'audio/x-wav' ? 'audio/wav' : file.type;
   if (!['image/png', 'image/jpeg', 'image/webp', 'audio/mpeg', 'audio/wav', 'video/mp4'].includes(mime))
     throw new Error('This file format cannot be imported.');
-  return client.ai.artifacts.upload({
-    mimeType: mime as NimiLocalAppArtifactUploadMime,
-    bytes: new Uint8Array(await file.arrayBuffer()),
+  return client.ai.artifacts.uploadStream({
+    signal,
+    mimeType: mime as Parameters<typeof client.ai.artifacts.uploadStream>[0]['mimeType'],
+    body: file,
   });
 }
 
@@ -46,6 +46,7 @@ async function jobSpec(
   kind: string,
   form: HTMLFormElement,
   client: NimiAppRuntimeClient,
+  signal: AbortSignal,
 ): Promise<NimiLocalAppScenarioJobSpec> {
   const data = new FormData(form);
   const value = (name: string) => String(data.get(name) ?? '').trim();
@@ -56,18 +57,16 @@ async function jobSpec(
       url = value('url'),
       file = files('source')[0];
     if (Boolean(file) === Boolean(url)) throw new Error('Select a video file or enter one HTTPS video URL.');
-    if (url) {
-      if (new URL(url).protocol !== 'https:' || size === '2' || size === '4')
-        throw new Error('A video URL needs HTTPS and a target resolution.');
-      return { type: 'video-upscale', sourceHttpsUrl: url, targetResolution: size as '1080p' | '2K' | '4K' | '8K' };
-    }
-    const sourceArtifactId = (await upload(client, file!)).artifactId;
-    if (size === '2' || size === '4') return { type: 'video-upscale', sourceArtifactId, scale: size === '2' ? 2 : 4 };
-    return { type: 'video-upscale', sourceArtifactId, targetResolution: size as '1080p' | '2K' | '4K' | '8K' };
+    if (url && (new URL(url).protocol !== 'https:' || size === '2' || size === '4'))
+      throw new Error('A video URL needs HTTPS and a target resolution.');
+    const ref = file ? { artifactId: (await upload(client, file, signal)).artifactId } : { httpsUrl: url };
+    const inputs = [{ role: 'source', mediaKind: 'video', ref }] as const;
+    if (size === '2' || size === '4') return { type: 'video-upscale', inputs, scale: size === '2' ? 2 : 4 };
+    return { type: 'video-upscale', inputs, targetResolution: size };
   }
   if (kind === 'portrait' || kind === 'edit') {
     const inputItems: Extract<NimiLocalAppScenarioJobSpec, { type: 'video-transform' }>['inputs'][number][] = [];
-    const source = await upload(client, files('source')[0]!);
+    const source = await upload(client, files('source')[0]!, signal);
     inputItems.push({
       role: 'source',
       mediaKind: kind === 'portrait' ? 'image' : 'video',
@@ -78,7 +77,7 @@ async function jobSpec(
       inputItems.push({
         role: 'performance',
         mediaKind: 'audio',
-        ref: { artifactId: (await upload(client, audio)).artifactId },
+        ref: { artifactId: (await upload(client, audio, signal)).artifactId },
       });
     if (kind === 'portrait') {
       if (!audio && !prompt) throw new Error('Select a recording or enter spoken text.');
@@ -93,19 +92,19 @@ async function jobSpec(
           : {}),
       };
     }
-    const operation = value('operation') as Extract<
+    const transformKind = value('operation') as Extract<
       NimiLocalAppScenarioJobSpec,
       { type: 'video-transform' }
-    >['operation'];
-    if (operation === 'lip_sync' && !audio) throw new Error('Choose a driving voice recording.');
+    >['transformKind'];
+    if (transformKind === 'lip_sync' && !audio) throw new Error('Choose a driving voice recording.');
     const ref = files('images')[0];
     if (ref)
       inputItems.push({
-        role: operation === 'lip_sync' ? 'identity' : 'reference',
+        role: transformKind === 'lip_sync' ? 'identity' : 'reference',
         mediaKind: 'image',
-        ref: { artifactId: (await upload(client, ref)).artifactId },
+        ref: { artifactId: (await upload(client, ref, signal)).artifactId },
       });
-    return { type: 'video-transform', operation, inputs: inputItems, instruction: prompt };
+    return { type: 'video-transform', transformKind, inputs: inputItems, instruction: prompt };
   }
   if (kind === 'speech')
     return {
@@ -137,7 +136,7 @@ async function jobSpec(
     };
   }
   if (kind === 'voice') {
-    const sample = await upload(client, files('sample')[0]!);
+    const sample = await upload(client, files('sample')[0]!, signal);
     return {
       type: 'voice-create',
       creationSource: 'reference-audio',
@@ -171,7 +170,7 @@ async function jobSpec(
     refs.push({
       role,
       mediaKind: 'image' as const,
-      ref: { artifactId: (await upload(client, file)).artifactId },
+      ref: { artifactId: (await upload(client, file, signal)).artifactId },
     } as const);
   }
   if (kind === 'image')
@@ -189,7 +188,7 @@ async function jobSpec(
     refs.push({
       role: 'reference',
       mediaKind: 'audio',
-      ref: { artifactId: (await upload(client, file)).artifactId },
+      ref: { artifactId: (await upload(client, file, signal)).artifactId },
     } as const);
   return {
     type: 'video-generate',
@@ -242,7 +241,7 @@ export function production(
     status.textContent = 'Preparing…';
     try {
       const slotId = selected === 'voice' ? String(new FormData(form).get('voiceScope')) : slots[selected];
-      const spec = await jobSpec(selected, form, client);
+      const spec = await jobSpec(selected, form, client, signal);
       signal.throwIfAborted();
       const submitted = await client.ai.scenarioJobs.submit(spec, {
         clientSubmissionId: crypto.randomUUID(),
