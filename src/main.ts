@@ -387,7 +387,9 @@ async function main() {
       pendingPortrait++;
       void close();
       portraitId = '';
-      portrait.value = '';
+      for (const field of byId('live-panel').querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')) {
+        field.value = field.defaultValue;
+      }
       preview.hidden = true;
       preview.removeAttribute('src');
       if (previewUrl) URL.revokeObjectURL(previewUrl);

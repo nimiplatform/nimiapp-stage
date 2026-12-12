@@ -219,8 +219,17 @@ export function production(
     cancel.disabled = !jobId;
     kind.disabled = busy;
   }
+  // Only the active controls belong to the form and participate in validation or uploads.
+  const drafts = new Map<string, Element[]>();
+  const container = byId('job-fields');
   function fields() {
-    byId('job-fields').innerHTML = inputs[kind.value]!;
+    const draft = drafts.get(kind.value);
+    if (draft) {
+      container.replaceChildren(...draft);
+      return;
+    }
+    container.innerHTML = inputs[kind.value]!;
+    drafts.set(kind.value, Array.from(container.children));
   }
   kind.onchange = fields;
   fields();
@@ -319,6 +328,9 @@ export function production(
   return {
     reset() {
       run++;
+      drafts.clear();
+      form.reset();
+      fields();
       busy = false;
       jobId = '';
       if (resultUrl) URL.revokeObjectURL(resultUrl);
