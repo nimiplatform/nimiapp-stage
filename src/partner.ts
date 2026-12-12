@@ -79,7 +79,7 @@ export class PartnerPerformance {
     this.interrupting = (async () => {
       const interruptPartner = async () => {
         const expectedTurnId = active ?? (await pending)?.turnId;
-        if (expectedTurnId) {
+        if (expectedTurnId && !this.closed) {
           try {
             await this.client.conversation.interruptTurn({ ...this.anchor, expectedTurnId });
           } catch (error) {
@@ -148,6 +148,7 @@ export class PartnerPerformance {
       // Snapshot covers an immediately completed reply. The already opened
       // subscription covers turns that are still being generated.
       let snapshot = await this.client.conversation.snapshot(this.anchor);
+      signal.throwIfAborted();
       if (!snapshot.turns.some((t) => t.turnId === turnId && t.status === 'completed')) {
         const existing = snapshot.turns.find((t) => t.turnId === turnId);
         if (existing && ['failed', 'interrupted'].includes(existing.status))
@@ -164,6 +165,7 @@ export class PartnerPerformance {
           if (event.type === 'turn-interrupted') throw new Error('Partner turn interrupted.');
         }
         if (!complete) throw new Error('The conversation ended before a reply was delivered.');
+        signal.throwIfAborted();
         snapshot = await this.client.conversation.snapshot(this.anchor);
       }
       signal.throwIfAborted();
@@ -238,13 +240,18 @@ export class PartnerPerformance {
     });
   }
 
-  async close(): Promise<CloseReceipt> {
+  async releaseMedia() {
     this.closed = true;
     this.turn?.abort();
     this.player.suspend();
+    await this.player.close();
+  }
+
+  async close(): Promise<CloseReceipt> {
+    const media = this.releaseMedia();
     const results = await Promise.allSettled([
       this.client.ai.visualSessions.close({ visualSessionId: this.id }),
-      this.player.close(),
+      media,
     ]);
     if (results[0].status === 'rejected') throw results[0].reason;
     if (results[1].status === 'rejected') throw results[1].reason;

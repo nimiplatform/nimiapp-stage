@@ -42,6 +42,7 @@
                 <option value="camera-transform">Live camera edit</option>
               </select></label
             >
+            <button id="live-model" type="button" disabled>Choose performance model</button>
             <label id="direction-field" hidden
               >Character and speaking style<textarea id="direction" rows="2">Speak naturally and keep answers short.</textarea>
             </label>
@@ -106,10 +107,13 @@
                 <option value="upscale">Upscale video</option>
               </select></label
             >
+            <button id="job-model" type="button" disabled>Choose model</button>
             <div id="job-fields"></div>
             <div class="row">
               <button class="primary" id="submit-job" disabled>Create</button
-              ><button id="cancel-job" type="button" disabled>Cancel job</button>
+              ><button id="check-job" type="button" hidden>Check original job</button
+              ><button id="cancel-job" type="button" disabled>Cancel job</button
+              ><button id="forget-job" type="button" hidden>Dismiss without canceling</button>
             </div>
             <p id="job-status" role="status"></p>
           </form>

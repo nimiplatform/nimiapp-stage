@@ -51,3 +51,35 @@ test('an interrupt during partner speech rendering mutes now and fences the old 
   assert.deepEqual(await room.close(), { ended: true });
   assert.deepEqual(closed, [{ visualSessionId: 'room' }]);
 });
+
+test('connection loss stops partner playback and the turn stream while ignoring a late reply', async () => {
+  const waiting = Promise.withResolvers(), response = Promise.withResolvers();
+  const events = [];
+  const client = {
+    conversation: {
+      open: async () => ({ conversationAnchorId: 'test-conversation' }),
+      subscribe: async () => ({ cancel: async () => events.push('unsubscribe') }),
+      send: async () => ({ turnId: 'first-turn' }),
+      snapshot: () => { waiting.resolve(); return response.promise; },
+      renderVoice: async () => assert.fail('stale reply must not start a new voice request'),
+    },
+    ai: { visualSessions: {
+      open: async () => ({ visualSessionId: 'room', generation: '1', presentation: {} }),
+      close: async () => assert.fail('a disconnected scope cannot send a new request'),
+    } },
+  };
+  const player = { suspend: () => events.push('mute'), close: async () => events.push('release') };
+  const room = await PartnerPerformance.open(client, 'test-agent', 'portrait', {}, new AbortController().signal,
+    (speaker, text) => events.push([speaker, text]), () => assert.fail('stale voice'), async () => player);
+  const pending = room.send('Question');
+  await waiting.promise;
+  await room.releaseMedia();
+  assert.deepEqual(events, [['You', 'Question'], 'unsubscribe', 'mute', 'release']);
+  response.resolve({
+    turns: [{ turnId: 'first-turn', status: 'completed' }],
+    messages: [{ role: 'assistant', turnId: 'first-turn', messageId: 'late', parts: [{ kind: 'text', text: 'Late' }] }],
+  });
+  await pending;
+  assert.equal(events.some(event => event[0] === 'Partner'), false);
+  await assert.rejects(room.send('New turn'), /ended/);
+});

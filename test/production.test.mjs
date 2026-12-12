@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { performanceRequirement } from '../src/performance-setup.ts';
-import { upload } from '../src/production.ts';
+import { nimiRuntimeJsonToProtoStruct } from '@nimiplatform/sdk/ai';
+import { submitProduction, upload } from '../src/production.ts';
 
 test('recorded WAV uploads preserve the file bytes and the session cancellation signal', async () => {
   const file = new File([Uint8Array.of(1, 2, 3)], 'voice.wav', { type: 'audio/x-wav' });
@@ -32,4 +33,67 @@ test('a missing partner does not block a hosted conversation', () => {
   assert.match(performanceRequirement('hosted-conversation', false, false, 'Storyteller'), /portrait/);
   assert.match(performanceRequirement('hosted-conversation', true, false, ''), /character/);
   assert.equal(performanceRequirement('hosted-conversation', true, false, 'Storyteller'), null);
+});
+
+test('voice-over follows the latest Center voice and keeps explicit preset and clone choices task-local', async () => {
+  const submitted = [], queries = [];
+  let voiceId = 'first';
+  const client = {
+    aiConfig: { async get(query) {
+      queries.push(query);
+      return { revision: 'current', config: { capabilities: [
+        { capabilityContract: 'audio.synthesize', defaults: nimiRuntimeJsonToProtoStruct({ voiceId }) },
+      ] } };
+    } },
+    ai: { scenarioJobs: { submit: async (spec, options) => submitted.push([spec.voiceRef, options.selection]) } },
+  };
+  const submit = (source, voice = '') => {
+    const form = new FormData();
+    form.set('voiceSource', source);
+    form.set('voice', voice);
+    form.set('prompt', 'A line to read');
+    form.set('speed', '1');
+    return submitProduction('speech', form, client, new AbortController().signal);
+  };
+  await submit('center');
+  voiceId = 'second';
+  await submit('center');
+  await submit('preset', 'example');
+  await submit('voice-asset', 'personal');
+  voiceId = '';
+  await assert.rejects(submit('center'), /Choose a default voice/);
+  assert.deepEqual(queries, Array(3).fill({ slotId: 'voiceover' }));
+  assert.deepEqual(submitted, [
+    [{ type: 'preset', id: 'first' }, { slotId: 'voiceover', expectedRevision: 'current' }],
+    [{ type: 'preset', id: 'second' }, { slotId: 'voiceover', expectedRevision: 'current' }],
+    [{ type: 'preset', id: 'example' }, { slotId: 'voiceover' }],
+    [{ type: 'voice-asset', id: 'personal' }, { slotId: 'voiceover' }],
+  ]);
+});
+
+test('the voice purpose controls submission, and invalid purposes never upload a sample', async () => {
+  const submitted = [];
+  let uploads = 0;
+  const client = { ai: {
+    artifacts: { async uploadStream() { uploads++; return { artifactId: 'reference' }; } },
+    scenarioJobs: { async submit(spec, options) { submitted.push([spec.type, options.selection]); } },
+  } };
+  const data = new FormData();
+  data.set('sample', new File(['test'], 'voice.wav', { type: 'audio/wav' }));
+  for (const purpose of ['clone', 'livevoice']) {
+    data.set('voiceScope', purpose);
+    await submitProduction('voice', data, client, new AbortController().signal);
+  }
+  data.delete('voiceScope');
+  await assert.rejects(submitProduction('voice', data, client, new AbortController().signal), /Choose how/);
+  assert.equal(uploads, 2);
+  assert.deepEqual(submitted, [['voice-create', { slotId: 'clone' }], ['voice-create', { slotId: 'livevoice' }]]);
+});
+
+test('disconnect during voice lookup does not submit with the old connection', async () => {
+  const controller = new AbortController();
+  const client = { aiConfig: { async get() { controller.abort(); return {}; } } };
+  const data = new FormData();
+  data.set('voiceSource', 'center');
+  await assert.rejects(submitProduction('speech', data, client, controller.signal), { name: 'AbortError' });
 });

@@ -55,7 +55,7 @@ export class CloudPerformance {
     if (this.closed || this.mode !== 'hosted-conversation')
       throw new Error('This performance does not accept questions.');
     await this.client.ai.visualSessions.append({ kind: 'user-text', text, ...this.scope() });
-    this.player.resume();
+    if (!this.closed) this.player.resume();
   }
   async interrupt() {
     this.player.suspend();
@@ -88,12 +88,16 @@ export class CloudPerformance {
       });
     }
   }
-  async close() {
+  async releaseMedia() {
     this.closed = true;
     this.player.suspend();
+    await this.player.close();
+  }
+  async close() {
+    const media = this.releaseMedia();
     const [receipt] = await Promise.all([
       this.client.ai.visualSessions.close({ visualSessionId: this.visualSessionId }),
-      this.player.close(),
+      media,
     ]);
     return receipt;
   }

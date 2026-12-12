@@ -151,6 +151,10 @@ aside h2:not(:first-child) {
   padding-top: 18px;
   margin-top: 20px;
 }
+#live-model,
+#job-model {
+  margin-bottom: 13px;
+}
 label {
   display: grid;
   font-weight: 600;
