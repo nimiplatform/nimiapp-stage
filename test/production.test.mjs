@@ -39,7 +39,10 @@ test('voice-over follows the latest Center voice and keeps explicit preset and c
   const submitted = [], queries = [];
   let voiceId = 'first';
   const client = {
-    aiConfig: { async get(query) {
+    aiConfig: { async listOptions(query) {
+      assert.deepEqual(query, { kind: 'preset-voices', slotId: 'voiceover' });
+      return { kind: 'preset-voices', options: [{ voiceId: 'first' }, { voiceId: 'second' }] };
+    }, async get(query) {
       queries.push(query);
       return { revision: 'current', config: { capabilities: [
         { capabilityContract: 'audio.synthesize', defaults: nimiRuntimeJsonToProtoStruct({ voiceId }) },
@@ -60,9 +63,11 @@ test('voice-over follows the latest Center voice and keeps explicit preset and c
   await submit('center');
   await submit('preset', 'example');
   await submit('voice-asset', 'personal');
+  voiceId = 'previous-model-only';
+  await assert.rejects(submit('center'), /not listed for this model/);
   voiceId = '';
   await assert.rejects(submit('center'), /Choose a default voice/);
-  assert.deepEqual(queries, Array(3).fill({ slotId: 'voiceover' }));
+  assert.deepEqual(queries, Array(4).fill({ slotId: 'voiceover' }));
   assert.deepEqual(submitted, [
     [{ type: 'preset', id: 'first' }, { slotId: 'voiceover', expectedRevision: 'current' }],
     [{ type: 'preset', id: 'second' }, { slotId: 'voiceover', expectedRevision: 'current' }],

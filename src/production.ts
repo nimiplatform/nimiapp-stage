@@ -225,6 +225,11 @@ export async function submitProduction(kind: string, data: FormData, client: Nim
     if (typeof voiceId !== 'string' || !voiceId.trim()) {
       throw new Error('Choose a default voice in Nimi Center or select a voice for this job.');
     }
+    const voices = await client.aiConfig.listOptions({ kind: 'preset-voices', slotId });
+    signal.throwIfAborted();
+    if (voices.kind !== 'preset-voices' || !voices.options.some(voice => voice.voiceId === voiceId)) {
+      throw new Error('The saved voice is not listed for this model. Choose a new default in Nimi Center or select a voice for this job.');
+    }
     data.set('voiceSource', 'preset');
     data.set('voice', voiceId);
     expectedRevision = revision;
