@@ -190,7 +190,7 @@ async function jobSpec(
     return {
       type: 'image-generate',
       prompt,
-      aspectRatio: '1:1',
+      aspectRatio: '',
       quality: '',
       size: '',
       style: '',

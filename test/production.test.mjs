@@ -102,3 +102,20 @@ test('disconnect during voice lookup does not submit with the old connection', a
   data.set('voiceSource', 'center');
   await assert.rejects(submitProduction('speech', data, client, controller.signal), { name: 'AbortError' });
 });
+
+test('image generation leaves geometry and style parameters empty so local and cloud models use configured defaults', async () => {
+  const submitted = [];
+  const client = { ai: {
+    scenarioJobs: { async submit(spec, options) { submitted.push({ spec, options }); } },
+  } };
+  const data = new FormData();
+  data.set('prompt', 'Stage portrait under warm rim light');
+  await submitProduction('image', data, client, new AbortController().signal);
+  assert.equal(submitted.length, 1);
+  assert.equal(submitted[0].spec.type, 'image-generate');
+  assert.equal(submitted[0].spec.aspectRatio, '');
+  assert.equal(submitted[0].spec.size, '');
+  assert.equal(submitted[0].spec.quality, '');
+  assert.equal(submitted[0].spec.style, '');
+  assert.deepEqual(submitted[0].options.selection, { slotId: 'image' });
+});
