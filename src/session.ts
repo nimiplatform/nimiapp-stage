@@ -5,18 +5,8 @@ import type {
   NimiShellElement,
 } from '@nimiplatform/app-shell';
 
-const REVOCATION_REASON_CODES = new Set([
-  'RUNTIME_CLIENT_SOURCE_PAUSED',
-  'RUNTIME_CLIENT_NOT_ADMITTED',
-  'SOURCE_NOT_ALLOWED',
-  'RUNTIME_CLIENT_CONTEXT_INVALID',
-  'PRIMARY_RUNTIME_BINDING_CHANGED',
-  'RUNTIME_CLIENT_SOURCE_CHANGED',
-]);
-
 function isRevokedSnapshot(snapshot: NimiAppSessionSnapshot | undefined): boolean {
-  if (!snapshot) return false;
-  return Boolean(snapshot.pendingRevocation || REVOCATION_REASON_CODES.has(snapshot.issue?.reasonCode ?? ''));
+  return snapshot?.revoked === true;
 }
 
 function computeViewKey(
@@ -24,7 +14,7 @@ function computeViewKey(
   scope: NimiAppScope | null,
   fallbackViewKey: string | null = null,
 ): string | null {
-  const rawKey = snapshot?.webView?.viewKey ?? fallbackViewKey ?? scope?.viewKey ?? null;
+  const rawKey = snapshot?.view?.viewKey ?? fallbackViewKey ?? scope?.viewKey ?? null;
   if (!rawKey) return null;
   return snapshot?.identity.status === 'signed-in'
     ? JSON.stringify([snapshot.identity.viewKey, rawKey])

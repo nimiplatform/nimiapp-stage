@@ -8,9 +8,12 @@ function session() {
   function publish(viewKey, scope, account = 'a') {
     shell.scope = scope;
     shell.snapshot = {
+      webView: null,
+      pendingRevocation: false,
+      revoked: false,
       identity: account ? { status: 'signed-in', viewKey: account } : { status: 'signed-out' },
       runtime: scope ? { status: 'connected', scope } : { status: 'recovering' },
-      webView: viewKey ? { viewKey, scope } : null,
+      view: viewKey ? { viewKey, scope } : null,
     };
     shell.dispatchEvent(new Event('nimi:state-change'));
   }
@@ -130,13 +133,15 @@ test('0.27 scope-change retained/reason handles transient disconnect, manual dis
   function emit({ account = 'acc-1', webViewKey = 'view-1', scope = null, runtimeStatus, runtimeReason, issue = null, retained, reason, fireRevoked = false }) {
     shell.scope = scope;
     shell.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: account ? { status: 'signed-in', viewKey: account } : { status: 'signed-out' },
       runtime: scope
         ? { status: 'connected', scope }
         : { status: runtimeStatus ?? 'disconnected', ...(runtimeReason ? { reason: runtimeReason } : {}) },
-      webView: webViewKey ? { viewKey: webViewKey, scope } : null,
+      view: webViewKey ? { viewKey: webViewKey, scope } : null,
       issue,
-      pendingRevocation: false,
+      revoked: false,
       busy: 'none',
     };
     if (fireRevoked) shell.dispatchEvent(new CustomEvent('nimi:revoked', { detail: { reasonCode: issue?.reasonCode } }));
@@ -174,6 +179,7 @@ test('0.27 scope-change retained/reason handles transient disconnect, manual dis
 
   // Revocation latches and resets ONCE across nimi:revoked + nimi:scope-change + nimi:state-change
   emit({
+    revoked: true,
     scope: null,
     webViewKey: null,
     issue: { area: 'runtime', message: 'Paused', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' },
@@ -184,7 +190,7 @@ test('0.27 scope-change retained/reason handles transient disconnect, manual dis
   assert.deepEqual(events.slice(-2), ['pause', 'reset']);
   const countAfterRevoke = events.length;
 
-  // Stale disconnected snapshot with same webView stays locked (no reconnect, no duplicate reset)
+  // Stale disconnected snapshot with same view stays locked (no reconnect, no duplicate reset)
   emit({ scope: null, runtimeStatus: 'recovering', webViewKey: 'view-1', issue: null });
   assert.equal(events.length, countAfterRevoke);
 
@@ -254,16 +260,18 @@ test('guest-preview production actions gate on demand via requireRuntime without
   assert.equal(field('job-status').textContent, undefined);
 });
 
-test('desktop managed-web connect (webView === null) does not trigger spurious pause or reset on synchronous state-change', () => {
+test('desktop managed-web connect (view === null) does not trigger spurious pause or reset on synchronous state-change', () => {
   const shell = new EventTarget();
   const events = [];
   shell.scope = null;
   shell.snapshot = {
+    webView: null,
+    pendingRevocation: false,
     identity: { status: 'signed-out' },
     runtime: { status: 'disconnected' },
-    webView: null,
+    view: null,
     issue: null,
-    pendingRevocation: false,
+    revoked: false,
     busy: 'none',
   };
 
@@ -276,11 +284,13 @@ test('desktop managed-web connect (webView === null) does not trigger spurious p
   const s1 = { viewKey: 'connection-1', signal: new AbortController().signal };
   shell.scope = s1;
   shell.snapshot = {
+    webView: null,
+    pendingRevocation: false,
     identity: { status: 'signed-in', viewKey: 'identity-1' },
     runtime: { status: 'connected', scope: s1 },
-    webView: null,
+    view: { viewKey: s1.viewKey, scope: s1 },
     issue: null,
-    pendingRevocation: false,
+    revoked: false,
     busy: 'none',
   };
   shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
@@ -301,11 +311,13 @@ test('desktop managed-web connect (webView === null) does not trigger spurious p
   // Disconnect on Desktop clears cleanly once, then reconnect connects once
   shell.scope = null;
   shell.snapshot = {
+    webView: null,
+    pendingRevocation: false,
     identity: { status: 'signed-in', viewKey: 'identity-1' },
     runtime: { status: 'disconnected' },
-    webView: null,
+    view: null,
     issue: null,
-    pendingRevocation: false,
+    revoked: false,
     busy: 'none',
   };
   shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
@@ -319,11 +331,13 @@ test('desktop managed-web connect (webView === null) does not trigger spurious p
   const s2 = { viewKey: 'connection-2', signal: new AbortController().signal };
   shell.scope = s2;
   shell.snapshot = {
+    webView: null,
+    pendingRevocation: false,
     identity: { status: 'signed-in', viewKey: 'identity-1' },
     runtime: { status: 'connected', scope: s2 },
-    webView: null,
+    view: { viewKey: s2.viewKey, scope: s2 },
     issue: null,
-    pendingRevocation: false,
+    revoked: false,
     busy: 'none',
   };
   shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
