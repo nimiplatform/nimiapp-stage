@@ -1,5 +1,5 @@
 import { bindStageSession } from './session';
-import { getNimiShell, waitForNimiShell, type NimiAppScope } from '@nimiplatform/app-shell';
+import { waitForNimiShell, type NimiAppScope, type NimiRequireRuntimeAction } from '@nimiplatform/app-shell';
 import type { NimiAppRuntimeClient } from '@nimiplatform/sdk/app';
 import { MicrophoneTake } from './audio';
 import { PartnerPerformance } from './partner';
@@ -32,7 +32,9 @@ async function main() {
     characterDirection = byId<HTMLTextAreaElement>('direction'),
     cameraDirection = byId<HTMLTextAreaElement>('camera-direction');
   const direction = () => mode.value === 'camera-transform' ? cameraDirection.value : characterDirection.value;
-  const requirement = () => performanceRequirement(mode.value, Boolean(portraitId), Boolean(select.value), direction());
+  const hasPortrait = () => Boolean(portraitId || localPortraitFile);
+  const liveSlotId = () => mode.value === 'partner' ? 'portrait' : mode.value === 'camera-transform' ? 'transform' : 'dialogue';
+  const requirement = () => performanceRequirement(mode.value, hasPortrait(), Boolean(select.value), direction());
   let partnerStatus = 'Loading partners…';
   function showSetup() {
     if (live || opening || ending || !activeScope) return;
@@ -51,6 +53,7 @@ async function main() {
   let publishing = false;
   let portraitId = '',
     previewUrl = '',
+    localPortraitFile: File | null = null,
     pendingPortrait = 0;
   let recording: MicrophoneTake | null = null,
     startingMic = false,
@@ -69,17 +72,18 @@ async function main() {
       changing = Boolean(opening || ending);
     const partnerMode = mode.value === 'partner',
       camera = mode.value === 'camera-transform';
-    model.disabled = !connected || changing || Boolean(live);
-    start.disabled = !connected || Boolean(requirement()) || changing || Boolean(live);
+    const portraitSelected = hasPortrait();
+    model.disabled = changing || Boolean(live);
+    start.disabled = changing || Boolean(live) || (connected && Boolean(requirement()));
     byId('direction-field').hidden = mode.value !== 'hosted-conversation';
     byId('camera-direction-field').hidden = !camera;
     byId('portrait-field').hidden = camera;
     byId('create-portrait').hidden = camera;
     byId('dialogue-heading').hidden = camera;
     dialogue.hidden = camera;
-    preview.hidden = camera || !portraitId;
+    preview.hidden = camera || !portraitSelected;
     const stageHint = byId('no-portrait');
-    stageHint.hidden = Boolean(live) || (!camera && Boolean(portraitId));
+    stageHint.hidden = Boolean(live) || (!camera && portraitSelected);
     stageHint.textContent = camera ? 'Your camera stays off until you enable it.' : 'Choose a portrait to take the stage.';
     characterDirection.disabled = cameraDirection.disabled = changing || Boolean(live);
     byId<HTMLInputElement>('cloud-voice').disabled = changing || Boolean(live);
@@ -98,14 +102,15 @@ async function main() {
     record.hidden = !partnerMode;
     interrupt.hidden = camera;
     byId('composer').hidden = camera;
-    select.disabled = portrait.disabled = changing || Boolean(live);
+    select.disabled = !connected || changing || Boolean(live);
+    portrait.disabled = changing || Boolean(live);
     end.disabled = ending || (!opening && !live);
     send.disabled = !live || changing || turnBusy || Boolean(recording);
     record.disabled = !live || changing || startingMic;
     interrupt.disabled = !live || changing;
     record.textContent = recording ? 'Finish & transcribe' : 'Speak';
   }
-  function log(speaker: 'You' | 'Partner', text: string) {
+  function log(speaker: string, text: string) {
     if (speaker === 'You') pendingMessage = '';
     const li = document.createElement('li'),
       name = document.createElement('strong');
@@ -117,12 +122,30 @@ async function main() {
   function report(error: unknown) {
     liveStatus.textContent = error instanceof Error ? error.message : 'Operation failed.';
   }
+  function gateAction(feature: string, action: NimiRequireRuntimeAction, slotId?: string): NimiAppScope | null {
+    const scope = activeScope;
+    const gate = shell.requireRuntime({ feature, action, ...(slotId ? { slotId } : {}) });
+    if (!scope) return null;
+    if (gate.ok) return gate.scope;
+    if (gate.prompted || gate.reason === 'revoked' || gate.reason === 'signed-out' || gate.reason === 'disconnected') {
+      return null;
+    }
+    return scope.signal.aborted ? null : scope;
+  }
+  function clearPortraitPreview() {
+    localPortraitFile = null;
+    portraitId = '';
+    preview.removeAttribute('src');
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = '';
+  }
   function selectPortrait(id: string, url: string) {
     if (live || opening) {
       URL.revokeObjectURL(url);
       throw new Error('End the current performance before changing the portrait.');
     }
     if (previewUrl) URL.revokeObjectURL(previewUrl);
+    localPortraitFile = null;
     previewUrl = url;
     portraitId = id;
     preview.src = url;
@@ -133,9 +156,12 @@ async function main() {
   }
   const studio = production(() => activeScope, selectPortrait);
   model.onclick = () => {
-    if (!activeScope) return;
-    const slotId = mode.value === 'partner' ? 'portrait' : mode.value === 'camera-transform' ? 'transform' : 'dialogue';
-    getNimiShell()?.openCenter({ section: 'models', slotId });
+    const slotId = liveSlotId();
+    if (!activeScope) {
+      shell.requireRuntime({ feature: 'Model selection', action: 'models', slotId });
+      return;
+    }
+    shell.openCenter({ section: 'models', slotId });
   };
   byId('live-tab').onclick = () => tab('live');
   byId('studio-tab').onclick = () => tab('studio');
@@ -147,30 +173,77 @@ async function main() {
     const file = portrait.files?.[0],
       scope = activeScope,
       pending = ++pendingPortrait;
-    if (!file || !scope) return;
+    if (!file) return;
+    if (live || opening) {
+      portrait.value = '';
+      report(new Error('End the current performance before changing the portrait.'));
+      return;
+    }
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      portrait.value = '';
+      report(new Error('This file format cannot be imported.'));
+      return;
+    }
+    if (!scope) {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl = URL.createObjectURL(file);
+      portraitId = '';
+      localPortraitFile = file;
+      preview.src = previewUrl;
+      if (mode.value === 'camera-transform') mode.value = 'partner';
+      liveStatus.textContent = '';
+      controls();
+      return;
+    }
     try {
       const asset = await upload(scope.client, file, scope.signal);
-      if (scope.signal.aborted || pending !== pendingPortrait) return;
+      if (scope.signal.aborted || pending !== pendingPortrait || scope !== activeScope) return;
       selectPortrait(asset.artifactId, URL.createObjectURL(file));
     } catch (error) {
       if (scope === activeScope) report(error);
     }
   };
   start.onclick = async () => {
-    const scope = activeScope,
-      partner = references.find((p) => p.agentHandle === select.value);
-    if (!scope || (mode.value === 'partner' && !partner) || live || opening) return;
+    if (live || opening) return;
+    const slotId = liveSlotId();
+    const feature =
+      mode.value === 'partner'
+        ? 'Partner performance'
+        : mode.value === 'camera-transform'
+          ? 'Live camera edit'
+          : 'Hosted conversation';
+    const scope = gateAction(feature, mode.value === 'partner' ? 'partners' : 'ai', slotId);
+    if (!scope) return;
+    const partner = references.find((p) => p.agentHandle === select.value);
+    if ((mode.value === 'partner' && !partner) || requirement()) {
+      showSetup();
+      return;
+    }
     const attempt = new AbortController();
     opening = attempt;
     controls();
     liveStatus.textContent = 'Preparing the performance…';
     try {
       const signal = AbortSignal.any([attempt.signal, scope.signal]);
-      const opened =
+      if (mode.value !== 'camera-transform' && !portraitId && localPortraitFile) {
+        const uploaded = await upload(scope.client, localPortraitFile, signal);
+        if (signal.aborted || opening !== attempt) return;
+        portraitId = uploaded.artifactId;
+        localPortraitFile = null;
+      }
+      const partnerName = partner?.displayName?.trim() || 'Partner';
+      let opened: PartnerPerformance | CloudPerformance;
+      const onPartnerMessage = (speaker: 'You' | 'Partner', text: string) => {
+        if (activeScope !== scope || (live && live !== opened)) return;
+        log(speaker === 'Partner' ? partnerName : speaker, text);
+      };
+      const onPartnerAudio = () => {
+        if (activeScope !== scope || (live && live !== opened)) return;
+        liveStatus.textContent = `Presenting ${partnerName} audio…`;
+      };
+      opened =
         mode.value === 'partner'
-          ? await PartnerPerformance.open(scope.client, partner!.agentHandle, portraitId, video, signal, log, () => {
-              liveStatus.textContent = 'Presenting partner audio…';
-            })
+          ? await PartnerPerformance.open(scope.client, partner!.agentHandle, portraitId, video, signal, onPartnerMessage, onPartnerAudio)
           : await CloudPerformance.open(
               scope.client,
               mode.value as 'hosted-conversation' | 'camera-transform',
@@ -423,10 +496,7 @@ async function main() {
     if (select.value) casting = select.value;
     references = [];
     select.replaceChildren();
-    portraitId = '';
-    preview.removeAttribute('src');
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    previewUrl = '';
+    clearPortraitPreview();
     for (const input of byId('live-panel').querySelectorAll<HTMLInputElement>('input[type=file]')) input.value = '';
     liveStatus.textContent = '';
     studio.pause();
@@ -434,11 +504,15 @@ async function main() {
   }
   function reset() {
     casting = '';
+    references = [];
+    select.replaceChildren();
+    clearPortraitPreview();
     for (const field of byId('live-panel').querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')) {
       field.value = field.defaultValue;
     }
     for (const field of byId('live-panel').querySelectorAll('select')) field.selectedIndex = 0;
     dialogue.replaceChildren();
+    liveStatus.textContent = '';
     studio.reset();
     tab('live');
     controls();
@@ -453,6 +527,7 @@ async function main() {
       const partners = await scope.client.agents.listReferences();
       if (activeScope !== scope) return;
       references = partners;
+      select.replaceChildren();
       for (const p of partners) select.add(new Option(p.displayName, p.agentHandle));
       if (casting && partners.some(p => p.agentHandle === casting)) select.value = casting;
       casting = '';

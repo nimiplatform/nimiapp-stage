@@ -260,10 +260,10 @@ export function production(
     resultUrl = '';
   function controls() {
     const connected = Boolean(getScope());
-    submit.disabled = !connected || Boolean(pending || jobId);
+    submit.disabled = Boolean(pending || jobId);
     cancel.disabled = !connected || !jobId;
     kind.disabled = Boolean(pending || jobId);
-    model.disabled = !connected;
+    model.disabled = false;
     check.hidden = forget.hidden = !jobId || Boolean(pending);
     check.disabled = forget.disabled = !connected;
   }
@@ -298,8 +298,16 @@ export function production(
     if (field.name === 'voiceScope' || field.name === 'voiceSource') updateModel();
   };
   model.onclick = () => {
-    if (!getScope()) return;
-    getNimiShell()?.openCenter({ section: 'models', slotId: productionSlot(kind.value, new FormData(form)) });
+    let slotId: string | undefined;
+    try {
+      slotId = productionSlot(kind.value, new FormData(form));
+    } catch {}
+    const shell = getNimiShell();
+    if (!getScope()) {
+      shell?.requireRuntime({ feature: 'Model selection', action: 'models', ...(slotId ? { slotId } : {}) });
+      return;
+    }
+    shell?.openCenter({ section: 'models', ...(slotId ? { slotId } : {}) });
   };
   fields();
   function clearResult() {
@@ -310,7 +318,30 @@ export function production(
   }
   async function run(data?: FormData) {
     const scope = getScope();
-    if (!scope || pending || (data ? jobId : !jobId)) return;
+    if (pending || (data ? jobId : !jobId)) return;
+    if (!scope) {
+      if (data) {
+        let slotId: string | undefined;
+        try {
+          slotId = productionSlot(kind.value, data);
+        } catch {}
+        getNimiShell()?.requireRuntime({ feature: 'Production', action: 'ai', ...(slotId ? { slotId } : {}) });
+      }
+      return;
+    }
+    if (data) {
+      let slotId: string | undefined;
+      try {
+        slotId = productionSlot(kind.value, data);
+      } catch {}
+      const shell = getNimiShell();
+      if (shell && slotId) {
+        const gate = shell.requireRuntime({ feature: 'Production', action: 'ai', slotId });
+        if (!gate.ok && (gate.prompted || gate.reason === 'revoked' || gate.reason === 'signed-out' || gate.reason === 'disconnected')) {
+          return;
+        }
+      }
+    }
     const current = new AbortController();
     pending = current;
     const client = scope.client;
@@ -367,11 +398,17 @@ export function production(
           const use = document.createElement('button');
           use.type = 'button';
           use.textContent = 'Use on stage';
-          use.onclick = () =>
-            usePortrait(
-              artifact.artifactId,
-              URL.createObjectURL(new Blob([Uint8Array.from(file.bytes).buffer], { type: file.mimeType })),
-            );
+          use.onclick = () => {
+            if (getScope() !== scope) return;
+            try {
+              usePortrait(
+                artifact.artifactId,
+                URL.createObjectURL(new Blob([Uint8Array.from(file.bytes).buffer], { type: file.mimeType })),
+              );
+            } catch (error) {
+              status.textContent = error instanceof Error ? error.message : 'Could not use portrait on stage.';
+            }
+          };
           output.append(use);
         }
       }
@@ -432,6 +469,7 @@ export function production(
       controls();
     },
     reset() {
+      clearResult();
       drafts.clear();
       form.reset();
       fields();

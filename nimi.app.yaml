@@ -79,10 +79,18 @@ metadata:
     schema_version: 2
     default_locale: en
     primary_genre: video-media
-    secondary_genres: [companions-chat, audio-music]
-    tag_ids: [video, voice, conversation, audio, image, editing]
+    secondary_genres:
+      - companions-chat
+      - audio-music
+    tag_ids:
+      - video
+      - voice
+      - conversation
+      - audio
+      - image
+      - editing
     brand:
-      accent_color: '#A63C29'
+      accent_color: "#A63C29"
       surface_tone: dark
     locales:
       en:
@@ -115,7 +123,9 @@ metadata:
           zh: 红丝绒幕布之间，布偶站在聚光灯下，向复古麦克风张开双臂。
       hero_banner:
         default: assets/storefront/hero-banner.webp
-        focal_point: { x: 0.78, y: 0.51 }
+        focal_point:
+          x: 0.78
+          y: 0.51
         alt:
           en: A projector lights a theater stage with a microphone and a marionette control bar.
           zh: 放映机的光束投向剧场舞台，麦克风旁垂着提线木偶的操纵杆。
@@ -153,6 +163,7 @@ local_development:
     renderer_origin: http://127.0.0.1:1477
   web:
     command: pnpm run dev:web-renderer
+access_mode: guest-preview
 public_slug: stage
 safety_profile:
   intended_audience: general

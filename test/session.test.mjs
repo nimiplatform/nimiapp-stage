@@ -123,3 +123,216 @@ test('production resumes only on request, queries the existing ID and discards l
   await field('check-job').onclick();
   assert.equal(observed.length, 3);
 });
+
+test('0.27 scope-change retained/reason handles transient disconnect, manual disconnect, revocation latch, explicit signed-out and cross-account viewKey switches', () => {
+  const shell = new EventTarget();
+  const events = [];
+  function emit({ account = 'acc-1', webViewKey = 'view-1', scope = null, runtimeStatus, runtimeReason, issue = null, retained, reason, fireRevoked = false }) {
+    shell.scope = scope;
+    shell.snapshot = {
+      identity: account ? { status: 'signed-in', viewKey: account } : { status: 'signed-out' },
+      runtime: scope
+        ? { status: 'connected', scope }
+        : { status: runtimeStatus ?? 'disconnected', ...(runtimeReason ? { reason: runtimeReason } : {}) },
+      webView: webViewKey ? { viewKey: webViewKey, scope } : null,
+      issue,
+      pendingRevocation: false,
+      busy: 'none',
+    };
+    if (fireRevoked) shell.dispatchEvent(new CustomEvent('nimi:revoked', { detail: { reasonCode: issue?.reasonCode } }));
+    if (reason) {
+      shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
+        detail: { scope, viewKey: webViewKey ?? scope?.viewKey ?? null, retained, reason },
+      }));
+    }
+    shell.dispatchEvent(new CustomEvent('nimi:state-change', { detail: { snapshot: shell.snapshot } }));
+  }
+
+  emit({ account: null, webViewKey: null, scope: null });
+  const unbind = bindStageSession(shell, {
+    connect: scope => events.push(['connect', scope.viewKey]),
+    pause: () => events.push('pause'),
+    reset: () => events.push('reset'),
+  });
+
+  const s1 = { viewKey: 'conn-1', signal: new AbortController().signal };
+  const s2 = { viewKey: 'conn-2', signal: new AbortController().signal };
+  const s3 = { viewKey: 'conn-3', signal: new AbortController().signal };
+  const s4 = { viewKey: 'conn-4', signal: new AbortController().signal };
+
+  // Initial connect
+  emit({ scope: s1, retained: false, reason: 'connected' });
+  assert.deepEqual(events, [['connect', 'conn-1']]);
+
+  // Transient disconnect retains workspace (pause only, no reset)
+  emit({ scope: null, runtimeStatus: 'recovering', retained: true, reason: 'transient-disconnect' });
+  assert.deepEqual(events, [['connect', 'conn-1'], 'pause']);
+
+  // Reconnect same viewKey preserves workspace (no reset)
+  emit({ scope: s2, retained: true, reason: 'connected' });
+  assert.deepEqual(events, [['connect', 'conn-1'], 'pause', ['connect', 'conn-2']]);
+
+  // Revocation latches and resets ONCE across nimi:revoked + nimi:scope-change + nimi:state-change
+  emit({
+    scope: null,
+    webViewKey: null,
+    issue: { area: 'runtime', message: 'Paused', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' },
+    retained: false,
+    reason: 'revoked',
+    fireRevoked: true,
+  });
+  assert.deepEqual(events.slice(-2), ['pause', 'reset']);
+  const countAfterRevoke = events.length;
+
+  // Stale disconnected snapshot with same webView stays locked (no reconnect, no duplicate reset)
+  emit({ scope: null, runtimeStatus: 'recovering', webViewKey: 'view-1', issue: null });
+  assert.equal(events.length, countAfterRevoke);
+
+  // Explicit signed-out clears revokedLatch cleanly (no duplicate reset when already cleared)
+  emit({ account: null, webViewKey: null, scope: null, runtimeReason: 'signed-out', retained: false, reason: 'signed-out' });
+  assert.equal(events.length, countAfterRevoke);
+
+  // Fresh sign-in & connect succeeds after explicit signed-out cleared revokedLatch
+  emit({ account: 'acc-1', webViewKey: 'view-1', scope: s3, retained: false, reason: 'connected' });
+  assert.deepEqual(events.slice(-1), [['connect', 'conn-3']]);
+
+  // Cross-account switch (identity viewKey changes even if webViewKey collides) MUST pause and reset before connecting
+  emit({ account: 'acc-2', webViewKey: 'view-1', scope: s4, retained: true, reason: 'connected' });
+  assert.deepEqual(events.slice(-3), ['pause', 'reset', ['connect', 'conn-4']]);
+
+  // Manual disconnect resets private workspace state
+  emit({ account: 'acc-2', webViewKey: null, scope: null, runtimeReason: 'manual-disconnect', retained: false, reason: 'manual-disconnect' });
+  assert.deepEqual(events.slice(-2), ['pause', 'reset']);
+
+  unbind();
+});
+
+test('guest-preview production actions gate on demand via requireRuntime without submitting or showing error toasts', async t => {
+  const controls = new Map();
+  const field = id => {
+    if (!controls.has(id)) controls.set(id, {
+      children: [], querySelectorAll: () => [], replaceChildren() { this.textContent = ''; }, reset() {},
+    });
+    return controls.get(id);
+  };
+  const prompts = [];
+  const mockShell = {
+    getSlotState: () => null,
+    requireRuntime(options) {
+      prompts.push(options);
+      return { ok: false, reason: 'signed-out', reasonCode: 'NIMI_CONNECTION_REQUIRED', prompted: true, slotId: options.slotId };
+    },
+    openCenter() {
+      assert.fail('disconnected guest should use requireRuntime, not direct openCenter');
+    },
+  };
+  const nativeForm = globalThis.FormData;
+  globalThis.FormData = class extends nativeForm {
+    constructor() { super(); this.set('prompt', 'Stage portrait'); }
+  };
+  globalThis.document = {
+    getElementById: field,
+    querySelector: selector => (selector === 'nimi-shell' ? mockShell : null),
+  };
+  t.after(() => { globalThis.FormData = nativeForm; delete globalThis.document; });
+
+  field('job-kind').value = 'image';
+  production(() => null, () => assert.fail('no portrait expected'));
+
+  assert.equal(field('submit-job').disabled, false);
+  assert.equal(field('job-model').disabled, false);
+  assert.equal(field('check-job').disabled, true);
+  assert.equal(field('cancel-job').disabled, true);
+
+  field('job-model').onclick();
+  await field('job-form').onsubmit({ preventDefault() {} });
+
+  assert.deepEqual(prompts, [
+    { feature: 'Model selection', action: 'models', slotId: 'image' },
+    { feature: 'Production', action: 'ai', slotId: 'image' },
+  ]);
+  assert.equal(field('job-status').textContent, undefined);
+});
+
+test('desktop managed-web connect (webView === null) does not trigger spurious pause or reset on synchronous state-change', () => {
+  const shell = new EventTarget();
+  const events = [];
+  shell.scope = null;
+  shell.snapshot = {
+    identity: { status: 'signed-out' },
+    runtime: { status: 'disconnected' },
+    webView: null,
+    issue: null,
+    pendingRevocation: false,
+    busy: 'none',
+  };
+
+  const unbind = bindStageSession(shell, {
+    connect: scope => events.push(['connect', scope.viewKey]),
+    pause: () => events.push('pause'),
+    reset: () => events.push('reset'),
+  });
+
+  const s1 = { viewKey: 'connection-1', signal: new AbortController().signal };
+  shell.scope = s1;
+  shell.snapshot = {
+    identity: { status: 'signed-in', viewKey: 'identity-1' },
+    runtime: { status: 'connected', scope: s1 },
+    webView: null,
+    issue: null,
+    pendingRevocation: false,
+    busy: 'none',
+  };
+  shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
+    detail: { scope: s1, viewKey: 'connection-1', retained: false, reason: 'connected' },
+  }));
+  shell.dispatchEvent(new CustomEvent('nimi:state-change', {
+    detail: { snapshot: shell.snapshot },
+  }));
+
+  assert.deepEqual(events, [['connect', 'connection-1']]);
+
+  // Repeated state-change while connected on Desktop stays a no-op
+  shell.dispatchEvent(new CustomEvent('nimi:state-change', {
+    detail: { snapshot: shell.snapshot },
+  }));
+  assert.deepEqual(events, [['connect', 'connection-1']]);
+
+  // Disconnect on Desktop clears cleanly once, then reconnect connects once
+  shell.scope = null;
+  shell.snapshot = {
+    identity: { status: 'signed-in', viewKey: 'identity-1' },
+    runtime: { status: 'disconnected' },
+    webView: null,
+    issue: null,
+    pendingRevocation: false,
+    busy: 'none',
+  };
+  shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
+    detail: { scope: null, viewKey: null, retained: false, reason: 'session-changed' },
+  }));
+  shell.dispatchEvent(new CustomEvent('nimi:state-change', {
+    detail: { snapshot: shell.snapshot },
+  }));
+  assert.deepEqual(events, [['connect', 'connection-1'], 'pause', 'reset']);
+
+  const s2 = { viewKey: 'connection-2', signal: new AbortController().signal };
+  shell.scope = s2;
+  shell.snapshot = {
+    identity: { status: 'signed-in', viewKey: 'identity-1' },
+    runtime: { status: 'connected', scope: s2 },
+    webView: null,
+    issue: null,
+    pendingRevocation: false,
+    busy: 'none',
+  };
+  shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
+    detail: { scope: s2, viewKey: 'connection-2', retained: false, reason: 'connected' },
+  }));
+  shell.dispatchEvent(new CustomEvent('nimi:state-change', {
+    detail: { snapshot: shell.snapshot },
+  }));
+  assert.deepEqual(events, [['connect', 'connection-1'], 'pause', 'reset', ['connect', 'connection-2']]);
+
+  unbind();
+});

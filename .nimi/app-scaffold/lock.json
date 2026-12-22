@@ -49,25 +49,21 @@
       ".agents/skills/nimi-app-lifecycle/references/upgrade-platform.md",
       ".agents/skills/nimi-app-lifecycle/SKILL.md",
       ".github/workflows/nimi-app-release.yml",
-      ".gitignore",
       "licenses/nimi-app-template.txt",
       "nimi.app.yaml",
-      "tsconfig.json",
-      "vite.config.ts"
+      "tsconfig.json"
     ],
     "appOwnedProductCode": [
+      ".gitignore",
       "index.html",
       "LICENSE",
       "NIMI_APP.md",
       "package.json",
-      "src/main.ts"
+      "src/main.ts",
+      "vite.config.ts"
     ]
   },
   "managedFileHashes": {
-    ".gitignore": {
-      "class": "scaffold-managed glue",
-      "sha256": "0061f5656789200c3713669effd685f2b1c086dfd39e661a1e7bb4df12144081"
-    },
     "nimi.app.yaml": {
       "class": "scaffold-managed glue",
       "sha256": "a7b62e945805d0ec9ffa4e2be8da63893cad2588dc30e75b984323f9279111b9"
@@ -75,10 +71,6 @@
     "tsconfig.json": {
       "class": "scaffold-managed glue",
       "sha256": "6e0dc398937614b84af1fc46ba6f5064e185723f96b0b7ffda09845e16f1a574"
-    },
-    "vite.config.ts": {
-      "class": "scaffold-managed glue",
-      "sha256": "a663d6fea7c5bf2ca7352b1416b0a16fcb0148ad551161cc2732b3ff86e701fb"
     },
     "licenses/nimi-app-template.txt": {
       "class": "scaffold-managed glue",
@@ -90,7 +82,7 @@
     },
     ".agents/skills/nimi-app-lifecycle/SKILL.md": {
       "class": "scaffold-managed glue",
-      "sha256": "d61ad2a98528aec414be420cbea4fd110fa2f122393243436f75e8020acc7104"
+      "sha256": "2f067967e929da179820082b9ccd3faaaead0333c680d495ab464a762133bc90"
     },
     ".agents/skills/nimi-app-lifecycle/references/audit.md": {
       "class": "scaffold-managed glue",
@@ -98,11 +90,11 @@
     },
     ".agents/skills/nimi-app-lifecycle/references/create.md": {
       "class": "scaffold-managed glue",
-      "sha256": "c5ce977d51bdd62f2cd782a97610ed3fdb024a348067a1dad71b105b41f0fb4b"
+      "sha256": "24fc20b0068086db676241d5a597021df50de77b061d25a4ffcca85c35760036"
     },
     ".agents/skills/nimi-app-lifecycle/references/adapt.md": {
       "class": "scaffold-managed glue",
-      "sha256": "938d0e4c056c8624eb74bbff49daf696c1686ca86b5c92e96b20bbc07112eb32"
+      "sha256": "59fd8c07304202fa4aa392637254487db8e0e9034bbf52abbb46f1932099233c"
     },
     ".agents/skills/nimi-app-lifecycle/references/platform-gaps.md": {
       "class": "scaffold-managed glue",
@@ -110,7 +102,7 @@
     },
     ".agents/skills/nimi-app-lifecycle/references/upgrade-platform.md": {
       "class": "scaffold-managed glue",
-      "sha256": "f8229b7bf486a76e90f1dcaa45d24807ca6d76511046f8a9fcecfcb95ddc4ab9"
+      "sha256": "adeb6fb6a7657a26507a5fba37ddcc5630a7e5c079736c80387319f57bd48d6b"
     },
     ".agents/skills/nimi-app-lifecycle/references/sync-upstream.md": {
       "class": "scaffold-managed glue",
@@ -138,11 +130,11 @@
     },
     ".agents/skills/nimi-app-lifecycle/references/acceptance-desktop.md": {
       "class": "scaffold-managed glue",
-      "sha256": "910ebd5897d09b54dd5fe136fa5ee790611f44be9e951e81be8c56d362755bbf"
+      "sha256": "2810e1a3d819aa64f6ee441a5ff4e0f664d759754cc83c37fdf814cc19805211"
     },
     ".agents/skills/nimi-app-lifecycle/references/acceptance-web.md": {
       "class": "scaffold-managed glue",
-      "sha256": "611a86407440bf0f58bd3c793d5b1d6c5860c5f33c5c53850d2ffc2e9f5650d9"
+      "sha256": "1f2354be720d52ad599f62b7d465445e5b6ec29a4b265121c3c30e874894bdbb"
     },
     ".agents/skills/nimi-app-lifecycle/references/acceptance-installed.md": {
       "class": "scaffold-managed glue",
@@ -150,6 +142,9 @@
     }
   },
   "appOwnedInitialHashes": {
+    ".gitignore": {
+      "class": "app-owned product code"
+    },
     "LICENSE": {
       "class": "app-owned product code"
     },
@@ -163,6 +158,9 @@
       "class": "app-owned product code"
     },
     "src/main.ts": {
+      "class": "app-owned product code"
+    },
+    "vite.config.ts": {
       "class": "app-owned product code"
     }
   },
