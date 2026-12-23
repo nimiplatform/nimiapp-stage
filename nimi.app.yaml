@@ -97,24 +97,24 @@ metadata:
         tagline: Give a portrait a speaking role.
         highlights:
           - id: live
-            title: Put a character on stage
-            description: Import a portrait and talk to a Nimi partner, or write a part for a real-time model to play.
+            title: Give your character a speaking style
+            description: As a guest, import a portrait and preview it on stage. Write how the character should speak and when to pause.
             showcase_id: portrait-preview
           - id: production
-            title: Time the sounds in a scene
-            description: Describe the setting, then decide when each sound starts and ends. Let a second sound come in while the first is still playing.
-            showcase_id: sound-cues
+            title: Design a new portrait
+            description: Describe your character in Production. To generate the portrait or go live, sign in and connect your Nimi PC. Cloud services may use credits.
+            showcase_id: portrait-draft
       zh:
         tagline: 选一张肖像，让画中人开口。
         highlights:
           - id: live
-            title: 让角色登台
-            description: 导入肖像，和 Nimi 伙伴对话。也可以写下人物设定和说话方式，让实时模型扮演这个角色。
+            title: 设定角色说话的方式
+            description: 访客也能导入肖像，预览角色登台的样子，再写下它讲故事的语气和节奏。
             showcase_id: portrait-preview
           - id: production
-            title: 为场景安排音效
-            description: 描述场景，再为每个声音指定起止时间。前一个声音还没结束，下一个就可以响起。
-            showcase_id: sound-cues
+            title: 设计一张新肖像
+            description: 在「Production」中描述角色的样子。生成肖像或开始实时表演前，需登录并连接运行 Nimi 的电脑。云服务可能消耗额度。
+            showcase_id: portrait-draft
     media:
       capsule_wide:
         default: assets/storefront/capsule-wide.webp
@@ -132,32 +132,32 @@ metadata:
       showcase:
         - id: portrait-preview
           kind: poster
-          target_carrier: desktop
+          target_carrier: hosted-web
           is_fictional_sample: true
-          default: assets/storefront/showcase/portrait-preview.webp
+          default: assets/storefront/showcase/portrait-preview.png
           title:
-            en: Meet the river route repairman
-            zh: 请河道修复师登台
+            en: The traveling puppet theater
+            zh: 布偶的巡演故事
           caption:
-            en: Preview the imported portrait and give the character a question to answer. This is the setup screen, before the live session starts.
-            zh: 导入罗弥的肖像，写下他的身份，再请他解释清晨渡船停航的原因。画面展示的是开播前的预览。
+            en: The imported portrait appears on stage before the session starts. The puppet’s instructions say to pause for a question after each act.
+            zh: 访客导入布偶肖像，写下开场设定，让它讲述木偶剧团巡演的故事，每幕结束后停下来等观众提问。画面是开演前的预览。
           alt:
-            en: The Live performance screen shows a man beside a river and a character prompt about the ferries stopping at dawn.
-            zh: 实时表演页面左侧是河边的罗弥，右侧是托管模型对话设置和渡船停航的提示词。
-        - id: sound-cues
+            en: Live performance shows a puppet beside a microphone on the left and the character instructions for a hosted conversation on the right.
+            zh: 「Live performance」左侧是站在麦克风旁的布偶，右侧是托管对话的人物设定输入框。
+        - id: portrait-draft
           kind: poster
-          target_carrier: desktop
+          target_carrier: hosted-web
           is_fictional_sample: true
-          default: assets/storefront/showcase/sound-cues.webp
+          default: assets/storefront/showcase/portrait-draft.png
           title:
-            en: A ferry leaves at dawn
-            zh: 清晨的渡船离岸
+            en: A portrait in words
+            zh: 用文字勾勒布偶肖像
           caption:
-            en: Set water against the hull for all five seconds, then bring in the ferry horn at the two-second mark. Review the timings before choosing Create.
-            zh: 让水拍船身的声音持续五秒，汽笛从第二秒响到结尾。检查好时间后再点「Create」生成。
+            en: Draft a portrait of a stitched puppet at a brass microphone between deep red curtains. No image has been generated yet.
+            zh: 在肖像草稿里写下布偶的针脚、黄铜麦克风和深红色幕布。此时还没有生成图片。
           alt:
-            en: The Production form shows overlapping cues for water and a ferry horn in a five-second sound effect.
-            zh: 音效制作表单列出两段重叠的音效，水声从第 0 秒到第 5 秒，汽笛声从第 2 秒到第 5 秒。
+            en: In Production, the Character portrait form contains a description of a puppet. The Result panel is empty.
+            zh: 「Production」页面左侧的角色肖像表单已填入布偶描述，右侧结果区仍为空。
 local_development:
   electron:
     renderer_origin: http://127.0.0.1:1477
