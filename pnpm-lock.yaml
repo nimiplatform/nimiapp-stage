@@ -12,8 +12,8 @@ importers:
         specifier: ^0.28.0
         version: 0.28.0(@grpc/grpc-js@1.14.7)
       '@nimiplatform/kit':
-        specifier: ^0.27.0
-        version: 0.27.0(@types/react@19.3.3)(aliyun-rtc-sdk@7.3.9(@tensorflow/tfjs-core@4.22.0)(seedrandom@3.0.5))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^0.27.1
+        version: 0.27.1(@types/react@19.3.3)(aliyun-rtc-sdk@7.3.9(@tensorflow/tfjs-core@4.22.0)(seedrandom@3.0.5))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@nimiplatform/sdk':
         specifier: ^0.27.1
         version: 0.27.1(@grpc/grpc-js@1.14.7)
@@ -22,8 +22,8 @@ importers:
         version: 7.3.9(@tensorflow/tfjs-core@4.22.0)(seedrandom@3.0.5)
     devDependencies:
       '@nimiplatform/app-tools':
-        specifier: ^0.18.1
-        version: 0.18.1(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+        specifier: ^0.18.2
+        version: 0.18.2(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
       '@nimiplatform/nimi-coding':
         specifier: ^0.7.1
         version: 0.7.1
@@ -355,8 +355,8 @@ packages:
       '@capacitor/core':
         optional: true
 
-  '@nimiplatform/app-tools@0.18.1':
-    resolution: {integrity: sha512-ctdrXAwywxnd8D0UO/Qc0XTEASCptx1egWXpUyYf3VH1KV1j/jN4KE/Y1JPZ9yrlfy8InGFfA4TTpKkr0KlW1w==}
+  '@nimiplatform/app-tools@0.18.2':
+    resolution: {integrity: sha512-iJuvJHvXVkMzTs6vwXvr3Wrcib36UksJxKYb/s/mTiauXTCeA9Tn8iDKGzTtQHm3bVhn8m22upRMF8CbdbMTnw==}
     engines: {node: '>=24.24.0 <25.0.0'}
     hasBin: true
     peerDependencies:
@@ -365,19 +365,19 @@ packages:
       vite:
         optional: true
 
-  '@nimiplatform/kit-protected-local-darwin-arm64@0.27.0':
-    resolution: {integrity: sha512-3ChXE4umhg8GJlIpOmW47RlMq9OZMU7uOro03N2ALAHOyd1VsXPLO5XP7ENB5pmXpojMmJJMNtS+45gGVdltiQ==}
+  '@nimiplatform/kit-protected-local-darwin-arm64@0.27.1':
+    resolution: {integrity: sha512-mNcZ71o/LKgmJ6OO0l6HTe9auwzrsOW0jiGAzO5Q4oS6pFBWo+xpCFwqwFz8DCtmrGome4Y+H2IufZnCA4ls0Q==}
     engines: {node: ^22.23.4 || ^24.22.1 || ^26.12.1}
     cpu: [arm64]
     os: [darwin]
 
-  '@nimiplatform/kit-protected-local-win32-x64@0.27.0':
-    resolution: {integrity: sha512-OgPFiSgxAzVkiZ0jZF4FcbrbuFXnQLQiZE1ufEe+1OUScfXKSl3t7tsA+DZ4DJtOTd9YQcY5B7wSO6DLVCWojw==}
+  '@nimiplatform/kit-protected-local-win32-x64@0.27.1':
+    resolution: {integrity: sha512-oe4HgazYJ9+73Zt2ktMgWbc6YlT6VkL+5N1zfmFq+6KoZOXZIrFLOExALBhABCyREqr25obuyMiI6PqGxCjfnA==}
     cpu: [x64]
     os: [win32]
 
-  '@nimiplatform/kit@0.27.0':
-    resolution: {integrity: sha512-LN8vpYuKdUSLqff6pP/a6XIjvZaLNv9F1r8mm5BQjmC5kKDsUobnyIjZUtI65WazFoIUukpCigkhWX5E90HyQg==}
+  '@nimiplatform/kit@0.27.1':
+    resolution: {integrity: sha512-BLv0UB3CY6h+lsO5sDbfE5oa2ynrULt6AJkOPWSp9sNmQVsEXTiX5M7XctwDt80S9agsCAm5+1IyAl4hGbepiQ==}
     peerDependencies:
       aliyun-rtc-sdk: ^7.0.0
       electron: ^45.8.2
@@ -2123,7 +2123,7 @@ snapshots:
     transitivePeerDependencies:
       - '@grpc/grpc-js'
 
-  '@nimiplatform/app-tools@0.18.1(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))':
+  '@nimiplatform/app-tools@0.18.2(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))':
     dependencies:
       '@napi-rs/image': 1.16.1
       pngjs: 7.0.0
@@ -2133,13 +2133,13 @@ snapshots:
     optionalDependencies:
       vite: 8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)
 
-  '@nimiplatform/kit-protected-local-darwin-arm64@0.27.0':
+  '@nimiplatform/kit-protected-local-darwin-arm64@0.27.1':
     optional: true
 
-  '@nimiplatform/kit-protected-local-win32-x64@0.27.0':
+  '@nimiplatform/kit-protected-local-win32-x64@0.27.1':
     optional: true
 
-  '@nimiplatform/kit@0.27.0(@types/react@19.3.3)(aliyun-rtc-sdk@7.3.9(@tensorflow/tfjs-core@4.22.0)(seedrandom@3.0.5))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@nimiplatform/kit@0.27.1(@types/react@19.3.3)(aliyun-rtc-sdk@7.3.9(@tensorflow/tfjs-core@4.22.0)(seedrandom@3.0.5))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@grpc/grpc-js': 1.14.7
       '@nimiplatform/sdk': 0.27.1(@grpc/grpc-js@1.14.7)
@@ -2159,8 +2159,8 @@ snapshots:
       remark-gfm: 4.0.1
       tailwind-merge: 3.7.3
     optionalDependencies:
-      '@nimiplatform/kit-protected-local-darwin-arm64': 0.27.0
-      '@nimiplatform/kit-protected-local-win32-x64': 0.27.0
+      '@nimiplatform/kit-protected-local-darwin-arm64': 0.27.1
+      '@nimiplatform/kit-protected-local-win32-x64': 0.27.1
       aliyun-rtc-sdk: 7.3.9(@tensorflow/tfjs-core@4.22.0)(seedrandom@3.0.5)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
