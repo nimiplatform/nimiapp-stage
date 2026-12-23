@@ -12,6 +12,7 @@ test('live controls follow the visual session independently of the PC connection
     if (!fields.has(id)) fields.set(id, {
       value: '', children: [], parentElement: {}, dataset: {},
       replaceChildren() {}, removeAttribute() {}, querySelectorAll: () => [], pause() {},
+      append() {}, scrollIntoView() {},
       add(option) { this.value = option.value; },
     });
     return fields.get(id);
@@ -59,9 +60,11 @@ test('live controls follow the visual session independently of the PC connection
     return connection;
   }
   const first = connect();
+  let joining;
   const join = async (_, grant) => {
     const room = rooms.get(grant.channelId);
     room.events.push('join');
+    if (joining) await joining.promise;
     return {
       startCapture: (kind, lost) => {
         room.events.push(kind);
@@ -69,6 +72,7 @@ test('live controls follow the visual session independently of the PC connection
         return room.permission.promise;
       },
       suspend() {},
+      resume() { room.events.push('resume'); },
       close: async () => {
         room.events.push('release');
         if (room.releaseError) throw room.releaseError;
@@ -82,7 +86,10 @@ test('live controls follow the visual session independently of the PC connection
   const nativeForm = globalThis.FormData;
   globalThis.FormData = class extends nativeForm { constructor() { super(); } };
   globalThis.Option = class { constructor(_, value) { this.value = value; } };
-  globalThis.document = { getElementById: field, querySelector: () => shell };
+  globalThis.document = {
+    getElementById: field, querySelector: () => shell,
+    createElement: field, createTextNode: text => text,
+  };
   globalThis.window = new EventTarget();
   const css = registerHooks({
     load: (url, context, next) => url.endsWith('/stage.css')
@@ -190,4 +197,74 @@ test('live controls follow the visual session independently of the PC connection
   assert.equal(status.textContent, 'Session ended.');
   assert.equal(field('message').value, 'A question');
   shell.scope.signal.throwIfAborted();
+
+  for (const delayed of ['success', 'failure']) {
+    await t.test(`interrupted send with late ${delayed} cannot retire a later draft`, async () => {
+      const actors = Promise.withResolvers();
+      client.agents.listReferences = () => actors.promise;
+      connect();
+      await field('portrait').onchange();
+      await field('start').onclick();
+      const room = rooms.get(String(rooms.size));
+      const statements = [Promise.withResolvers(), Promise.withResolvers()];
+      const [old, latest] = statements;
+      client.ai.visualSessions.append = () => statements.shift().promise;
+      const submit = text => {
+        field('message').value = text;
+        return field('composer').onsubmit({ preventDefault() {} });
+      };
+      const a = submit('first');
+      await field('interrupt').onclick();
+      assert.equal(field('send').disabled, false);
+      const b = submit('second');
+      if (delayed === 'success') old.resolve();
+      else old.reject(new Error('obsolete response'));
+      await a;
+      assert.equal(field('send').disabled, true);
+      assert.equal(field('message').value, '');
+      assert.doesNotMatch(status.textContent, /obsolete/);
+      assert.ok(!room.events.includes('resume'));
+      room.releaseError = delayed === 'failure' ? new Error('RTC cleanup failed') : null;
+      room.event.resolve({ endReason: 'remote-disconnected' });
+      room.receipt.resolve({ ended: delayed === 'failure' });
+      await tick();
+      latest.reject(new Error('session closed'));
+      await b;
+      assert.equal(field('message').value, 'second');
+      const warning = status.textContent;
+      assert.match(warning, delayed === 'success' ? /unconfirmed.*usage record/ : /Could not close local media/);
+      if (delayed === 'success') actors.resolve([{ agentHandle: 'actor' }]);
+      else actors.reject(new Error('list unavailable'));
+      await tick();
+      assert.equal(status.textContent, warning);
+    });
+  }
+
+  for (const end of ['remote', 'manual']) {
+    await t.test(`${end} termination during RTC join retains the closure receipt`, async () => {
+      client.agents.listReferences = async () => [];
+      connect();
+      await field('portrait').onchange();
+      joining = Promise.withResolvers();
+      const opening = field('start').onclick();
+      await tick();
+      const room = rooms.get(String(rooms.size));
+      if (end === 'remote') room.event.resolve({ endReason: 'remote-disconnected' });
+      else field('hangup').onclick();
+      await tick();
+      const beforeJoin = status.textContent;
+      const closeCalls = [...room.events];
+      room.receipt.resolve({ ended: false });
+      if (end === 'remote') joining.reject(new Error('could not join'));
+      else joining.resolve();
+      await opening;
+      assert.match(status.textContent, /unconfirmed.*usage record/);
+      assert.match(beforeJoin, /Ending/);
+      assert.deepEqual(closeCalls, ['watch', 'join', 'close']);
+      assert.equal(room.events.filter(e => e === 'close').length, 1);
+      assert.equal(room.events.includes('release'), end === 'manual');
+      assert.equal(screen.live, undefined);
+      assert.equal(field('start').disabled, false);
+    });
+  }
 });

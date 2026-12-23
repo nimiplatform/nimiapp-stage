@@ -2,11 +2,11 @@ import type { NimiAppRuntimeClient, NimiLocalAppAgentHandle } from '@nimiplatfor
 import { extractNimiErrorFields } from '@nimiplatform/sdk';
 import type { joinAvatarPresentation, AvatarPresentationPlayer } from '@nimiplatform/kit/features/avatar/visual-presentation';
 import { microphoneWav, speechPCM } from './audio';
-import { closePresentation, openPresentation, type SessionEnd } from './presentation';
+import { closePresentation, openPresentation, type Opening, type SessionEnd } from './presentation';
 
 type Conversation = NimiAppRuntimeClient['conversation'];
 type Anchor = { agentHandle: NimiLocalAppAgentHandle; conversationAnchorId: string };
-type Message = (speaker: 'You' | 'Partner', text: string) => void;
+type Message = (text: string) => void;
 
 export class PartnerPerformance {
   private generation: string;
@@ -37,18 +37,18 @@ export class PartnerPerformance {
     agentHandle: NimiLocalAppAgentHandle,
     portraitArtifactId: string,
     video: HTMLVideoElement,
-    signal: AbortSignal,
+    opening: Opening,
     message: Message,
     onAudioStarted: () => void,
     join?: typeof joinAvatarPresentation,
   ) {
     const anchor = await client.conversation.open({ agentHandle });
-    signal.throwIfAborted();
+    opening.signal.throwIfAborted();
     const { visualSessionId, generation, player, terminal } = await openPresentation(
       client.ai.visualSessions,
       { portraitArtifactId, resolution: '720p', selection: { slotId: 'portrait' } },
       video,
-      signal,
+      opening,
       join,
     );
     return new PartnerPerformance(
@@ -114,7 +114,7 @@ export class PartnerPerformance {
     return result.text;
   }
 
-  async send(text: string) {
+  async send(text: string, acknowledge: () => void) {
     if (this.closed) throw new Error('The performance has ended.');
     if (this.interrupting) await this.interrupting;
     else if (this.turn || this.presentationStarted) await this.interrupt();
@@ -141,7 +141,7 @@ export class PartnerPerformance {
       const { turnId } = await sent;
       signal.throwIfAborted();
       this.turnId = turnId;
-      this.message('You', text);
+      acknowledge();
       // Snapshot covers an immediately completed reply. The already opened
       // subscription covers turns that are still being generated.
       let snapshot = await this.client.conversation.snapshot(this.anchor);
@@ -174,7 +174,7 @@ export class PartnerPerformance {
       if (!reply) throw new Error('The partner did not deliver a complete reply.');
       const replyText = reply.parts.map((p) => (p.kind === 'text' ? p.text : '')).join('');
       this.presentedTurnId = turnId;
-      this.message('Partner', replyText);
+      this.message(replyText);
       const voice = await this.client.conversation.renderVoice({
         ...this.anchor,
         messageId: reply.messageId,

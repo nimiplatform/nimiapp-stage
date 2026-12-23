@@ -4,7 +4,7 @@ import type { NimiAppRuntimeClient } from '@nimiplatform/sdk/app';
 import { MicrophoneTake } from './audio';
 import { PartnerPerformance } from './partner';
 import { CloudPerformance, type SceneKind } from './cloud-performance';
-import type { SessionEnd } from './presentation';
+import { closureSummary, terminalNotice, type SessionEnd } from './presentation';
 import { byId, production, upload } from './production';
 import { performanceRequirement } from './performance-setup';
 import './stage.css';
@@ -12,7 +12,7 @@ import './stage.css';
 async function main() {
   const shell = await waitForNimiShell();
   let activeScope: NimiAppScope | null = null;
-  let pendingMessage = '';
+  let submission: { draft: string } | null = null;
   const model = byId<HTMLButtonElement>('live-model');
   const liveStatus = byId('live-status'),
     dialogue = byId('dialogue');
@@ -58,8 +58,7 @@ async function main() {
     localPortraitFile: File | null = null,
     pendingPortrait = 0;
   let recording: MicrophoneTake | null = null,
-    startingMic = false,
-    turnBusy = false;
+    startingMic = false;
 
   function tab(which: 'live' | 'studio') {
     for (const name of ['live', 'studio']) {
@@ -106,13 +105,12 @@ async function main() {
     select.disabled = !connected || changing || Boolean(live);
     portrait.disabled = changing || Boolean(live);
     end.disabled = Boolean(ending) || (!opening && !live);
-    send.disabled = !live || changing || turnBusy || Boolean(recording);
+    send.disabled = !live || changing || Boolean(submission || recording);
     record.disabled = !live || changing || startingMic;
     interrupt.disabled = !live || changing;
     record.textContent = recording ? 'Finish & transcribe' : 'Speak';
   }
   function log(speaker: string, text: string) {
-    if (speaker === 'You') pendingMessage = '';
     const li = document.createElement('li'),
       name = document.createElement('strong');
     name.textContent = speaker;
@@ -233,10 +231,16 @@ async function main() {
         localPortraitFile = null;
       }
       const partnerName = partner?.displayName?.trim() || 'Partner';
+      const preparation = {
+        signal,
+        onEnding() {
+          if (opening === attempt) liveStatus.textContent = 'Ending the session…';
+        },
+      };
       let opened: PartnerPerformance | CloudPerformance;
-      const onPartnerMessage = (speaker: 'You' | 'Partner', text: string) => {
+      const onPartnerMessage = (text: string) => {
         if (live !== opened) return;
-        log(speaker === 'Partner' ? partnerName : speaker, text);
+        log(partnerName, text);
       };
       const onPartnerAudio = () => {
         if (live !== opened) return;
@@ -244,7 +248,7 @@ async function main() {
       };
       opened =
         mode.value === 'partner'
-          ? await PartnerPerformance.open(scope.client, partner!.agentHandle, portraitId, video, signal, onPartnerMessage, onPartnerAudio)
+          ? await PartnerPerformance.open(scope.client, partner!.agentHandle, portraitId, video, preparation, onPartnerMessage, onPartnerAudio)
           : await CloudPerformance.open(
               scope.client,
               mode.value as 'hosted-conversation' | 'camera-transform',
@@ -253,12 +257,16 @@ async function main() {
               byId<HTMLSelectElement>('edit-op').value as
                 'style_transfer' | 'virtual_tryon' | 'subject_replacement' | 'background_replacement',
               video,
-              signal,
+              preparation,
               byId<HTMLInputElement>('cloud-voice').value.trim(),
             );
       if (signal.aborted || opening !== attempt) {
         if (scope !== activeScope || scope.signal.aborted) await opened.releaseMedia();
-        else await opened.close();
+        else {
+          preparation.onEnding();
+          const result = await opened.close();
+          if (opening === attempt) liveStatus.textContent = closureSummary(result);
+        }
         return;
       }
       live = opened;
@@ -288,10 +296,10 @@ async function main() {
   function detachPerformance() {
     live = null;
     stopRecording();
-    publishing = startingMic = turnBusy = false;
+    publishing = startingMic = false;
     delete video.dataset.live;
-    if (pendingMessage && !message.value) message.value = pendingMessage;
-    pendingMessage = '';
+    if (submission?.draft && !message.value) message.value = submission.draft;
+    submission = null;
   }
   async function close(reason?: SessionEnd | 'capture-failed' | 'device-lost') {
     opening?.abort();
@@ -301,30 +309,26 @@ async function main() {
     ending = current;
     detachPerformance();
     controls();
-    const notice = reason === 'remote-disconnected' ? 'The performance service disconnected. '
-      : reason === 'unavailable' ? 'Lost contact with the performance service. '
-      : reason === 'capture-failed' ? 'Could not start the device. '
-      : reason === 'device-lost' ? 'The device disconnected. ' : '';
+    const notice = reason === 'capture-failed' ? 'Could not start the device. '
+      : reason === 'device-lost' ? 'The device disconnected. ' : terminalNotice(reason);
     liveStatus.textContent = notice + 'Ending the session…';
-    const { receipt, mediaReleased } = await current.close();
+    const closure = await current.close();
     if (ending !== current) return;
     ending = null;
-    liveStatus.textContent = notice + (receipt?.ended
-      ? 'Session ended.'
-      : 'Session end unconfirmed. Check the provider’s usage record before restarting.')
-      + (mediaReleased ? '' : ' Could not close local media. Close Stage to release your devices.');
+    liveStatus.textContent = notice + closureSummary(closure);
     controls();
   }
   end.onclick = () => void close();
   interrupt.onclick = async () => {
     const current = live;
     if (!current) return;
+    const interruptedSubmission = submission;
     try {
       const interrupted = current.interrupt();
       liveStatus.textContent = 'Playback paused locally. Interrupting the turn…';
       await interrupted;
       if (live !== current || ending) return;
-      turnBusy = false;
+      if (submission === interruptedSubmission) submission = null;
       liveStatus.textContent = 'Playback paused. Ready for the next turn.';
     } catch (error) {
       if (live === current) report(error);
@@ -390,23 +394,25 @@ async function main() {
     event.preventDefault();
     const text = message.value.trim(),
       current = live;
-    if (!text || !current || turnBusy) return;
-    pendingMessage = text;
+    if (!text || !current || submission) return;
+    const request = { draft: text };
+    submission = request;
     message.value = '';
-    turnBusy = true;
     controls();
     try {
-      await current.send(text);
-      if (current === live && current instanceof CloudPerformance) log('You', text);
+      await current.send(text, () => {
+        if (submission !== request) return;
+        request.draft = '';
+        log('You', text);
+      });
     } catch (error) {
-      if (current === live) {
-        if (!message.value) message.value = text;
+      if (submission === request) {
+        if (!message.value) message.value = request.draft;
         report(error);
       }
     } finally {
-      if (current === live) {
-        pendingMessage = '';
-        turnBusy = false;
+      if (submission === request) {
+        submission = null;
         controls();
       }
     }
@@ -456,6 +462,7 @@ async function main() {
     }
     startingMic = true;
     controls();
+    const interruptedSubmission = submission;
     // Request the device synchronously within the click's transient activation.
     const capture = MicrophoneTake.start().then(take => {
       if (current !== live || ending) {
@@ -467,7 +474,7 @@ async function main() {
     });
     const [mic, barge] = await Promise.allSettled([capture, current.interrupt()]);
     if (mic.status === 'fulfilled' && mic.value && barge.status === 'fulfilled' && live === current && !ending) {
-      turnBusy = false;
+      if (submission === interruptedSubmission) submission = null;
       liveStatus.textContent = 'Recording your question…';
     } else {
       if (live === current) {
@@ -531,11 +538,11 @@ async function main() {
       casting = '';
       partnerStatus = 'Add a partner in Nimi Home or switch to hosted conversation.';
       controls();
-      showSetup();
+      if (mode.value === 'partner') showSetup();
     } catch {
       if (activeScope !== scope) return;
       partnerStatus = 'Could not load partners. Check your connection or switch modes.';
-      showSetup();
+      if (mode.value === 'partner') showSetup();
     }
   }
   window.addEventListener('pagehide', () => {

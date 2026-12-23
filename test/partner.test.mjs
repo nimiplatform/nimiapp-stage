@@ -34,9 +34,10 @@ test('an interrupt during partner speech rendering mutes now and fences the old 
   };
   const player = { suspend: () => playback.push('muted'), resume: () => playback.push('playing'),
     close: async () => playback.push('closed') };
-  const room = await PartnerPerformance.open(client, anchor.agentHandle, 'portrait', {}, new AbortController().signal,
+  const room = await PartnerPerformance.open(client, anchor.agentHandle, 'portrait', {},
+    { signal: new AbortController().signal, onEnding: () => assert.fail('unexpected end during join') },
     () => {}, () => assert.fail('stale voice was presented'), async () => player);
-  const first = room.send('A question');
+  const first = room.send('A question', () => {});
   await rendering.promise;
   const interrupt = room.interrupt();
   assert.deepEqual(playback, ['muted']);
@@ -71,12 +72,13 @@ test('connection loss stops partner playback and the turn stream while ignoring 
     } },
   };
   const player = { suspend: () => events.push('mute'), close: async () => events.push('release') };
-  const room = await PartnerPerformance.open(client, 'test-agent', 'portrait', {}, new AbortController().signal,
-    (speaker, text) => events.push([speaker, text]), () => assert.fail('stale voice'), async () => player);
-  const pending = room.send('Question');
+  const room = await PartnerPerformance.open(client, 'test-agent', 'portrait', {},
+    { signal: new AbortController().signal, onEnding: () => assert.fail('unexpected end during join') },
+    text => events.push(['Partner', text]), () => assert.fail('stale voice'), async () => player);
+  const pending = room.send('Question', () => events.push('acknowledged'));
   await waiting.promise;
   await room.releaseMedia();
-  assert.deepEqual(events, [['You', 'Question'], 'unsubscribe', 'mute', 'release']);
+  assert.deepEqual(events, ['acknowledged', 'unsubscribe', 'mute', 'release']);
   response.resolve({
     turns: [{ turnId: 'first-turn', status: 'completed' }],
     messages: [{ role: 'assistant', turnId: 'first-turn', messageId: 'late', parts: [{ kind: 'text', text: 'Late' }] }],
@@ -84,5 +86,5 @@ test('connection loss stops partner playback and the turn stream while ignoring 
   await pending;
   assert.equal(events.some(event => event[0] === 'Partner'), false);
   assert.equal(events.filter(event => event === 'unsubscribe').length, 1);
-  await assert.rejects(room.send('New turn'), /ended/);
+  await assert.rejects(room.send('New turn', () => assert.fail('closed turn')), /ended/);
 });

@@ -1,6 +1,6 @@
 import type { NimiAppRuntimeClient } from '@nimiplatform/sdk/app';
 import type { joinAvatarPresentation, AvatarPresentationPlayer } from '@nimiplatform/kit/features/avatar/visual-presentation';
-import { closePresentation, openPresentation, type SessionEnd } from './presentation';
+import { closePresentation, openPresentation, type Opening, type SessionEnd } from './presentation';
 
 export type SceneKind = 'garment' | 'object' | 'background';
 type Mode = 'hosted-conversation' | 'camera-transform';
@@ -24,7 +24,7 @@ export class CloudPerformance {
     prompt: string,
     transformKind: SceneTransform,
     video: HTMLVideoElement,
-    signal: AbortSignal,
+    opening: Opening,
     voiceAssetId?: string,
     join?: typeof joinAvatarPresentation,
   ) {
@@ -41,7 +41,7 @@ export class CloudPerformance {
             ...(voiceAssetId ? { voiceAssetId } : {}),
           },
       video,
-      signal,
+      opening,
       join,
     );
     return new CloudPerformance(client, mode, visualSessionId, generation, player, terminal);
@@ -50,11 +50,14 @@ export class CloudPerformance {
     if (this.closed) throw new Error('The performance has ended.');
     await this.player.startCapture(this.mode === 'camera-transform' ? 'camera' : 'microphone', onDeviceLost);
   }
-  async send(text: string) {
+  async send(text: string, acknowledge: () => void) {
     if (this.closed || this.mode !== 'hosted-conversation')
       throw new Error('This performance does not accept questions.');
-    await this.client.ai.visualSessions.append({ kind: 'user-text', text, ...this.scope() });
-    if (!this.closed) this.player.resume();
+    const input = this.scope();
+    await this.client.ai.visualSessions.append({ kind: 'user-text', text, ...input });
+    if (this.closed || input.generation !== this.generation) return;
+    acknowledge();
+    this.player.resume();
   }
   async interrupt() {
     if (this.closed) return;
