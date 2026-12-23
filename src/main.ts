@@ -21,7 +21,8 @@ async function main() {
   const preview = byId<HTMLImageElement>('portrait-preview'),
     video = byId<HTMLVideoElement>('performance');
   const start = byId<HTMLButtonElement>('start'),
-    end = byId<HTMLButtonElement>('hangup');
+    end = byId<HTMLButtonElement>('hangup'),
+    resume = byId<HTMLButtonElement>('resume-playback');
   const send = byId<HTMLButtonElement>('send'),
     record = byId<HTMLButtonElement>('record');
   const interrupt = byId<HTMLButtonElement>('interrupt'),
@@ -52,7 +53,7 @@ async function main() {
   let live: PartnerPerformance | CloudPerformance | null = null,
     ending: PartnerPerformance | CloudPerformance | null = null,
     opening: AbortController | null = null;
-  let publishing = false;
+  let capture: 'off' | 'starting' | 'live' = 'off';
   let portraitId = '',
     previewUrl = '',
     localPortraitFile: File | null = null,
@@ -95,9 +96,12 @@ async function main() {
     byId('cloud-voice-field').hidden = mode.value !== 'hosted-conversation';
     mode.disabled = changing || Boolean(live);
     select.parentElement!.hidden = !partnerMode;
-    device.hidden = !live || partnerMode;
-    device.disabled = publishing || changing;
-    device.textContent = camera ? 'Enable camera' : 'Enable microphone';
+    const playback = live instanceof CloudPerformance ? live.playbackState : undefined;
+    resume.hidden = resume.disabled = changing || playback !== 'paused';
+    byId('microphone-status').hidden = camera || capture !== 'live';
+    device.hidden = !live || partnerMode || (!camera && capture === 'live');
+    device.disabled = !live || capture !== 'off' || changing || playback === 'unconfirmed';
+    device.textContent = camera ? 'Enable camera' : capture === 'starting' ? 'Starting microphone…' : 'Enable microphone';
     scene.disabled = !live || changing;
     record.hidden = !partnerMode;
     interrupt.hidden = camera;
@@ -296,7 +300,8 @@ async function main() {
   function detachPerformance() {
     live = null;
     stopRecording();
-    publishing = startingMic = false;
+    capture = 'off';
+    startingMic = false;
     delete video.dataset.live;
     if (submission?.draft && !message.value) message.value = submission.draft;
     submission = null;
@@ -319,6 +324,12 @@ async function main() {
     controls();
   }
   end.onclick = () => void close();
+  resume.onclick = () => {
+    if (!(live instanceof CloudPerformance) || resume.disabled) return;
+    live.resumePlayback();
+    liveStatus.textContent = 'Playback resumed.';
+    controls();
+  };
   async function interruptTurn(current: PartnerPerformance | CloudPerformance) {
     // The interrupt owns this turn until its receipt arrives, even when the send settles first.
     const request = submission ??= { draft: '', interrupting: false };
@@ -344,9 +355,13 @@ async function main() {
       liveStatus.textContent = 'Playback paused locally. Interrupting the turn…';
       await interrupted;
       if (live !== current || ending) return;
-      liveStatus.textContent = 'Playback paused. Ready for the next turn.';
+      liveStatus.textContent = current instanceof CloudPerformance
+        ? 'Playback paused. Resume playback or send a message.'
+        : 'Playback paused. Ready for the next turn.';
     } catch (error) {
-      if (live === current) report(error);
+      if (live !== current) return;
+      report(error);
+      if (current instanceof CloudPerformance) liveStatus.textContent += ' Select Interrupt again or send a message to continue.';
     }
   };
   select.onchange = mode.onchange = characterDirection.oninput = cameraDirection.oninput = () => {
@@ -354,15 +369,18 @@ async function main() {
     showSetup();
   };
   device.onclick = async () => {
-    if (!(live instanceof CloudPerformance) || publishing) return;
+    if (!(live instanceof CloudPerformance) || device.disabled) return;
     const current = live;
-    publishing = true;
+    capture = 'starting';
     controls();
     try {
       await current.enableCapture(() => {
         if (live === current) void close('device-lost');
       });
-      if (live === current) liveStatus.textContent = 'Device is live';
+      if (live !== current) return;
+      capture = 'live';
+      if (current.playbackState === 'playing') liveStatus.textContent = 'Device is live';
+      controls();
     } catch {
       if (live === current) await close('capture-failed');
     }
@@ -414,11 +432,12 @@ async function main() {
     message.value = '';
     controls();
     try {
-      await current.send(text, () => {
+      const resumed = await current.send(text, () => {
         if (submission !== request) return;
         request.draft = '';
         log('You', text);
       });
+      if (resumed && submission === request && !request.interrupting) liveStatus.textContent = 'Playback resumed.';
     } catch (error) {
       if (submission === request) {
         if (!message.value) message.value = request.draft;

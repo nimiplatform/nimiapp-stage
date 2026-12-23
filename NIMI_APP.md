@@ -13,6 +13,8 @@ Bring a portrait to life with a Nimi partner. Send a message or record a questio
 
 **Hosted model conversation** uses the selected real-time model for the character’s answers. Choose a portrait, write a persona and open the session. Type a message or enable the microphone. **Live camera edit** sends the camera feed to your selected video transformation model after you enable the camera. Both modes can apply reference images while live.
 
+In a hosted conversation, **Interrupt** pauses playback. If your microphone is on, it keeps sharing audio until you choose **End session**. Once the service confirms the interruption, choose **Resume playback** to hear replies again without typing. This leaves your microphone setting unchanged. Playback also resumes when the service accepts your next text message.
+
 ## Produce a clip
 
 Open **Production** to generate a portrait, synthesize or clone a voice, animate a portrait with a recording and action cues, or create a short video from ordered images and audio. Choose **Edit video or lip sync** to apply a specific operation to a source clip. Sound effects can be placed at overlapping times. For super-resolution, choose a supported target size. Some cloud implementations require an accessible HTTPS video URL. Save the completed result using **Save file**.
