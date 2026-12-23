@@ -1,12 +1,13 @@
 import type { NimiAppRuntimeClient } from '@nimiplatform/sdk/app';
 import type { joinAvatarPresentation, AvatarPresentationPlayer } from '@nimiplatform/kit/features/avatar/visual-presentation';
-import { closePresentation, openPresentation, type Opening, type SessionEnd } from './presentation';
+import { closePresentation, interruptPresentation, openPresentation, type Opening, type SessionEnd } from './presentation';
 
 export type SceneKind = 'garment' | 'object' | 'background';
 type Mode = 'hosted-conversation' | 'camera-transform';
 type SceneTransform = 'style_transfer' | 'virtual_tryon' | 'subject_replacement' | 'background_replacement';
 export class CloudPerformance {
   private sequence = 0;
+  private pendingPlayback?: string;
   private closed = false;
   private constructor(
     private readonly client: NimiAppRuntimeClient,
@@ -54,19 +55,18 @@ export class CloudPerformance {
     if (this.closed || this.mode !== 'hosted-conversation')
       throw new Error('This performance does not accept questions.');
     const input = this.scope();
+    this.pendingPlayback = input.sequence;
     await this.client.ai.visualSessions.append({ kind: 'user-text', text, ...input });
     if (this.closed || input.generation !== this.generation) return;
     acknowledge();
-    this.player.resume();
+    if (this.pendingPlayback === input.sequence) this.player.resume();
   }
   async interrupt() {
     if (this.closed) return;
+    // The append may succeed before the new generation arrives, or after an interrupt failure.
+    this.pendingPlayback = undefined;
     this.player.suspend();
-    const result = await this.client.ai.visualSessions.interrupt({
-      visualSessionId: this.visualSessionId,
-      generation: this.generation,
-    });
-    this.generation = result.generation;
+    this.generation = await interruptPresentation(this.client.ai.visualSessions, this.visualSessionId, this.generation);
     this.sequence = 0;
   }
   async changeScene(referenceKind: SceneKind, imageArtifactId: string, instruction: string) {

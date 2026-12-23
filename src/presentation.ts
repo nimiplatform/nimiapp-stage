@@ -10,6 +10,12 @@ export function terminalNotice(reason?: SessionEnd) {
   return '';
 }
 
+export async function interruptPresentation(sessions: NimiVisualSessionClient, visualSessionId: string, generation: string) {
+  const result = await sessions.interrupt({ visualSessionId, generation });
+  if (!result.interruptSent) throw new Error('Playback paused locally. The service did not confirm the interruption.');
+  return result.generation;
+}
+
 export async function openPresentation(
   sessions: NimiVisualSessionClient,
   input: Parameters<NimiVisualSessionClient['open']>[0],

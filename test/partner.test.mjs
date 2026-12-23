@@ -28,7 +28,7 @@ test('an interrupt during partner speech rendering mutes now and fences the old 
       open: async () => ({ visualSessionId: 'room', generation: '1', presentation: {} }),
       waitForEnd: () => new Promise(() => {}),
       append: async (request) => { audioFrames.push(request); },
-      interrupt: async (request) => { interrupted.push(request); return { generation: '2' }; },
+      interrupt: async (request) => { interrupted.push(request); return { generation: '2', interruptSent: true }; },
       close: async (request) => { closed.push(request); return { ended: true }; },
     } },
   };
@@ -87,4 +87,39 @@ test('connection loss stops partner playback and the turn stream while ignoring 
   assert.equal(events.some(event => event[0] === 'Partner'), false);
   assert.equal(events.filter(event => event === 'unsubscribe').length, 1);
   await assert.rejects(room.send('New turn', () => assert.fail('closed turn')), /ended/);
+});
+
+test('a second interrupt cancels the partner message waiting for the previous turn to clear', async () => {
+  const initialSubscription = Promise.withResolvers(), interrupt = Promise.withResolvers();
+  const subscription = { cancel: async () => {} };
+  const sent = [];
+  let subscribed = false;
+  const client = {
+    conversation: {
+      open: async () => ({ conversationAnchorId: 'anchor' }),
+      subscribe: async () => {
+        if (subscribed) return subscription;
+        subscribed = true;
+        return initialSubscription.promise;
+      },
+      send: async request => { sent.push(request); throw new Error('unexpected send'); },
+    },
+    ai: { visualSessions: {
+      open: async () => ({ visualSessionId: 'room', generation: '1', presentation: {} }),
+      waitForEnd: () => new Promise(() => {}),
+      interrupt: async ({ generation }) => generation === '1' ? { generation: '2', interruptSent: true } : interrupt.promise,
+    } },
+  };
+  const room = await PartnerPerformance.open(client, 'test-agent', 'portrait', {},
+    { signal: new AbortController().signal, onEnding: () => assert.fail('unexpected end during join') },
+    () => {}, () => {}, async () => ({ suspend() {}, close: async () => {} }));
+  const first = room.send('First', () => assert.fail('first acknowledged'));
+  await room.interrupt();
+  const next = room.send('Second', () => assert.fail('second acknowledged'));
+  const pause = room.interrupt();
+  interrupt.resolve({ generation: '3', interruptSent: true });
+  initialSubscription.resolve(subscription);
+  await Promise.all([first, next, pause]);
+  assert.deepEqual(sent, []);
+  await room.releaseMedia();
 });

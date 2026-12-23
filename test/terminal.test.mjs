@@ -40,7 +40,7 @@ test('live controls follow the visual session independently of the PC connection
           room.events.push('watch');
           return room.event.promise;
         },
-        interrupt: async () => ({ generation: '2' }),
+        interrupt: async () => ({ generation: '2', interruptSent: true }),
         close: ({ visualSessionId }) => {
           const room = rooms.get(visualSessionId);
           room.events.push('close');
@@ -237,6 +237,71 @@ test('live controls follow the visual session independently of the PC connection
       else actors.reject(new Error('list unavailable'));
       await tick();
       assert.equal(status.textContent, warning);
+    });
+  }
+
+  for (const outcome of ['confirmed', 'rejected', 'not-sent', 'disconnected']) {
+    await t.test(`hosted interrupt ${outcome} fences playback and submission from the click`, async () => {
+      client.agents.listReferences = async () => [];
+      connect();
+      await field('portrait').onchange();
+      await field('start').onclick();
+      const room = rooms.get(String(rooms.size));
+      const old = Promise.withResolvers(), pause = Promise.withResolvers();
+      const inputs = [];
+      let interrupts = 0;
+      client.ai.visualSessions.append = input => {
+        inputs.push(input);
+        return inputs.length === 1 ? old.promise : Promise.resolve();
+      };
+      client.ai.visualSessions.interrupt = () => { interrupts++; return pause.promise; };
+      const submit = () => field('composer').onsubmit({ preventDefault() {} });
+      const draft = field('message');
+      draft.value = 'first';
+      const first = submit();
+      const pressing = field('interrupt').onclick();
+      if (outcome === 'confirmed') {
+        old.resolve();
+        await first;
+      } else if (outcome === 'disconnected') {
+        old.reject(new Error('obsolete input'));
+        await first;
+      }
+      assert.ok(!room.events.includes('resume'));
+      assert.equal(field('send').disabled, true);
+      assert.equal(field('interrupt').disabled, true);
+      assert.equal(field('hangup').disabled, false);
+      if (outcome !== 'not-sent') draft.value = 'next draft';
+      await submit();
+      await field('interrupt').onclick();
+      assert.equal(interrupts, 1);
+      assert.equal(inputs.length, 1);
+      if (outcome === 'disconnected') {
+        room.event.resolve({ endReason: 'remote-disconnected' });
+        room.receipt.resolve({ ended: false });
+        await tick();
+      }
+      if (outcome === 'confirmed') pause.resolve({ generation: '2', interruptSent: true });
+      else if (outcome === 'not-sent') pause.resolve({ generation: '1', interruptSent: false });
+      else pause.reject(new Error('interrupt failed'));
+      await pressing;
+      old.resolve();
+      await first;
+      assert.ok(!room.events.includes('resume'));
+      assert.equal(draft.value, outcome === 'not-sent' ? 'first' : 'next draft');
+      if (outcome === 'disconnected') {
+        assert.match(status.textContent, /disconnected.*unconfirmed/);
+        assert.equal(field('send').disabled, true);
+        return;
+      }
+      assert.equal(field('send').disabled, false);
+      assert.equal(field('interrupt').disabled, false);
+      if (outcome !== 'confirmed') assert.doesNotMatch(status.textContent, /Ready for the next turn/);
+      await submit();
+      assert.equal(inputs.length, 2);
+      assert.equal(inputs[1].generation, outcome === 'confirmed' ? '2' : '1');
+      assert.equal(inputs[1].sequence, outcome === 'confirmed' ? '1' : '2');
+      assert.equal(room.events.filter(event => event === 'resume').length, 1);
     });
   }
 

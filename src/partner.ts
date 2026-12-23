@@ -2,7 +2,7 @@ import type { NimiAppRuntimeClient, NimiLocalAppAgentHandle } from '@nimiplatfor
 import { extractNimiErrorFields } from '@nimiplatform/sdk';
 import type { joinAvatarPresentation, AvatarPresentationPlayer } from '@nimiplatform/kit/features/avatar/visual-presentation';
 import { microphoneWav, speechPCM } from './audio';
-import { closePresentation, openPresentation, type Opening, type SessionEnd } from './presentation';
+import { closePresentation, interruptPresentation, openPresentation, type Opening, type SessionEnd } from './presentation';
 
 type Conversation = NimiAppRuntimeClient['conversation'];
 type Anchor = { agentHandle: NimiLocalAppAgentHandle; conversationAnchorId: string };
@@ -65,9 +65,9 @@ export class PartnerPerformance {
 
   async interrupt(): Promise<void> {
     if (this.closed) return;
+    this.turn?.abort();
     if (this.interrupting) return this.interrupting;
     this.player.suspend();
-    this.turn?.abort();
     const generation = this.generation;
     const pending = this.pendingSend;
     const active = this.turnId ?? this.presentedTurnId;
@@ -84,15 +84,16 @@ export class PartnerPerformance {
         }
       };
       const [visual, partner] = await Promise.allSettled([
-        this.client.ai.visualSessions.interrupt({ visualSessionId: this.id, generation }),
+        interruptPresentation(this.client.ai.visualSessions, this.id, generation),
         interruptPartner(),
       ]);
       if (visual.status === 'rejected') throw visual.reason;
-      this.generation = visual.value.generation;
+      this.generation = visual.value;
       this.sequence = 0;
       this.presentationStarted = false;
       this.turnId = undefined;
       this.presentedTurnId = undefined;
+      this.pendingSend = undefined;
       if (partner.status === 'rejected') throw partner.reason;
     })();
     try {
@@ -116,9 +117,9 @@ export class PartnerPerformance {
 
   async send(text: string, acknowledge: () => void) {
     if (this.closed) throw new Error('The performance has ended.');
-    if (this.interrupting) await this.interrupting;
-    else if (this.turn || this.presentationStarted) await this.interrupt();
-    if (this.closed) return;
+    // A second interrupt must be able to cancel this message while the previous turn is still stopping.
+    const stillPlaying = this.presentationStarted || (this.turn && !this.turn.signal.aborted);
+    const previous = this.interrupting ?? (stillPlaying ? this.interrupt() : undefined);
     const turn = new AbortController();
     this.turn = turn;
     const { signal } = turn;
@@ -130,6 +131,10 @@ export class PartnerPerformance {
     };
     signal.addEventListener('abort', cancelSubscription, { once: true });
     try {
+      if (previous) {
+        await previous;
+        signal.throwIfAborted();
+      }
       subscription = await this.client.conversation.subscribe(this.anchor);
       signal.throwIfAborted();
       const sent = this.client.conversation.send({

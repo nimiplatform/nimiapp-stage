@@ -12,7 +12,7 @@ import './stage.css';
 async function main() {
   const shell = await waitForNimiShell();
   let activeScope: NimiAppScope | null = null;
-  let submission: { draft: string } | null = null;
+  let submission: { draft: string; interrupting: boolean } | null = null;
   const model = byId<HTMLButtonElement>('live-model');
   const liveStatus = byId('live-status'),
     dialogue = byId('dialogue');
@@ -69,7 +69,7 @@ async function main() {
   }
   function controls() {
     const connected = Boolean(activeScope),
-      changing = Boolean(opening || ending);
+      changing = Boolean(opening || ending || submission?.interrupting);
     const partnerMode = mode.value === 'partner',
       camera = mode.value === 'camera-transform';
     const portraitSelected = hasPortrait();
@@ -105,7 +105,7 @@ async function main() {
     select.disabled = !connected || changing || Boolean(live);
     portrait.disabled = changing || Boolean(live);
     end.disabled = Boolean(ending) || (!opening && !live);
-    send.disabled = !live || changing || Boolean(submission || recording);
+    send.disabled = !live || changing || startingMic || Boolean(submission || recording);
     record.disabled = !live || changing || startingMic;
     interrupt.disabled = !live || changing;
     record.textContent = recording ? 'Finish & transcribe' : 'Speak';
@@ -319,21 +319,35 @@ async function main() {
     controls();
   }
   end.onclick = () => void close();
+  async function interruptTurn(current: PartnerPerformance | CloudPerformance) {
+    // The interrupt owns this turn until its receipt arrives, even when the send settles first.
+    const request = submission ??= { draft: '', interrupting: false };
+    request.interrupting = true;
+    controls();
+    try {
+      await current.interrupt();
+    } catch (error) {
+      if (submission === request && !message.value) message.value = request.draft;
+      throw error;
+    } finally {
+      if (submission === request) {
+        submission = null;
+        controls();
+      }
+    }
+  }
   interrupt.onclick = async () => {
     const current = live;
-    if (!current) return;
-    const interruptedSubmission = submission;
+    if (!current || interrupt.disabled) return;
     try {
-      const interrupted = current.interrupt();
+      const interrupted = interruptTurn(current);
       liveStatus.textContent = 'Playback paused locally. Interrupting the turn…';
       await interrupted;
       if (live !== current || ending) return;
-      if (submission === interruptedSubmission) submission = null;
       liveStatus.textContent = 'Playback paused. Ready for the next turn.';
     } catch (error) {
       if (live === current) report(error);
     }
-    controls();
   };
   select.onchange = mode.onchange = characterDirection.oninput = cameraDirection.oninput = () => {
     controls();
@@ -365,7 +379,7 @@ async function main() {
     liveStatus.textContent = 'Applying the scene reference…';
     try {
       const result = await upload(scope.client, file, scope.signal);
-      if (current !== live) return;
+      if (current !== live || submission?.interrupting) return;
       await current.changeScene(
         byId<HTMLSelectElement>('scene-kind').value as SceneKind,
         result.artifactId,
@@ -394,8 +408,8 @@ async function main() {
     event.preventDefault();
     const text = message.value.trim(),
       current = live;
-    if (!text || !current || submission) return;
-    const request = { draft: text };
+    if (!text || !current || send.disabled) return;
+    const request = { draft: text, interrupting: false };
     submission = request;
     message.value = '';
     controls();
@@ -408,10 +422,10 @@ async function main() {
     } catch (error) {
       if (submission === request) {
         if (!message.value) message.value = request.draft;
-        report(error);
+        if (!request.interrupting) report(error);
       }
     } finally {
-      if (submission === request) {
+      if (submission === request && !request.interrupting) {
         submission = null;
         controls();
       }
@@ -433,7 +447,7 @@ async function main() {
     startingMic = true;
     controls();
     try {
-      await current.interrupt();
+      await interruptTurn(current);
       await reviewRecordedQuestion(current, file);
     } catch (error) {
       if (live === current) report(error);
@@ -444,7 +458,7 @@ async function main() {
   };
   record.onclick = async () => {
     const current = live;
-    if (!(current instanceof PartnerPerformance) || startingMic) return;
+    if (!(current instanceof PartnerPerformance) || record.disabled) return;
     if (recording) {
       const take = recording;
       recording = null;
@@ -462,7 +476,6 @@ async function main() {
     }
     startingMic = true;
     controls();
-    const interruptedSubmission = submission;
     // Request the device synchronously within the click's transient activation.
     const capture = MicrophoneTake.start().then(take => {
       if (current !== live || ending) {
@@ -472,9 +485,8 @@ async function main() {
       recording = take;
       return take;
     });
-    const [mic, barge] = await Promise.allSettled([capture, current.interrupt()]);
+    const [mic, barge] = await Promise.allSettled([capture, interruptTurn(current)]);
     if (mic.status === 'fulfilled' && mic.value && barge.status === 'fulfilled' && live === current && !ending) {
-      if (submission === interruptedSubmission) submission = null;
       liveStatus.textContent = 'Recording your question…';
     } else {
       if (live === current) {
