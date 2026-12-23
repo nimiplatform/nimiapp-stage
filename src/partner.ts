@@ -1,11 +1,11 @@
 import type { NimiAppRuntimeClient, NimiLocalAppAgentHandle } from '@nimiplatform/sdk/app';
 import { extractNimiErrorFields } from '@nimiplatform/sdk';
-import { joinAvatarPresentation, type AvatarPresentationPlayer } from '@nimiplatform/kit/features/avatar/visual-presentation';
+import type { joinAvatarPresentation, AvatarPresentationPlayer } from '@nimiplatform/kit/features/avatar/visual-presentation';
 import { microphoneWav, speechPCM } from './audio';
+import { closePresentation, openPresentation, type SessionEnd } from './presentation';
 
 type Conversation = NimiAppRuntimeClient['conversation'];
 type Anchor = { agentHandle: NimiLocalAppAgentHandle; conversationAnchorId: string };
-type CloseReceipt = Awaited<ReturnType<NimiAppRuntimeClient['ai']['visualSessions']['close']>>;
 type Message = (speaker: 'You' | 'Partner', text: string) => void;
 
 export class PartnerPerformance {
@@ -25,6 +25,7 @@ export class PartnerPerformance {
     private readonly id: string,
     generation: string,
     private readonly player: AvatarPresentationPlayer,
+    readonly terminal: Promise<SessionEnd>,
     private readonly message: Message,
     private readonly onAudioStarted: () => void,
   ) {
@@ -39,33 +40,27 @@ export class PartnerPerformance {
     signal: AbortSignal,
     message: Message,
     onAudioStarted: () => void,
-    join: typeof joinAvatarPresentation = joinAvatarPresentation,
+    join?: typeof joinAvatarPresentation,
   ) {
     const anchor = await client.conversation.open({ agentHandle });
     signal.throwIfAborted();
-    const opened = await client.ai.visualSessions.open({
-      portraitArtifactId,
-      resolution: '720p',
-      selection: { slotId: 'portrait' },
-    });
-    let player: AvatarPresentationPlayer | undefined;
-    try {
-      signal.throwIfAborted();
-      player = await join(video, opened.presentation);
-      signal.throwIfAborted();
-      return new PartnerPerformance(
-        client,
-        { agentHandle, conversationAnchorId: anchor.conversationAnchorId },
-        opened.visualSessionId,
-        opened.generation,
-        player,
-        message,
-        onAudioStarted,
-      );
-    } catch (error) {
-      await Promise.all([player?.close(), client.ai.visualSessions.close({ visualSessionId: opened.visualSessionId })]);
-      throw error;
-    }
+    const { visualSessionId, generation, player, terminal } = await openPresentation(
+      client.ai.visualSessions,
+      { portraitArtifactId, resolution: '720p', selection: { slotId: 'portrait' } },
+      video,
+      signal,
+      join,
+    );
+    return new PartnerPerformance(
+      client,
+      { agentHandle, conversationAnchorId: anchor.conversationAnchorId },
+      visualSessionId,
+      generation,
+      player,
+      terminal,
+      message,
+      onAudioStarted,
+    );
   }
 
   async interrupt(): Promise<void> {
@@ -129,7 +124,9 @@ export class PartnerPerformance {
     const { signal } = turn;
     let subscription: Awaited<ReturnType<Conversation['subscribe']>> | undefined;
     const cancelSubscription = () => {
-      void subscription?.cancel().catch(() => {});
+      const current = subscription;
+      subscription = undefined;
+      return current?.cancel().catch(() => {});
     };
     signal.addEventListener('abort', cancelSubscription, { once: true });
     try {
@@ -219,7 +216,7 @@ export class PartnerPerformance {
       if (!signal.aborted) throw error;
     } finally {
       signal.removeEventListener('abort', cancelSubscription);
-      await subscription?.cancel().catch(() => {});
+      await cancelSubscription();
       if (this.turn === turn) {
         this.turn = undefined;
         this.turnId = undefined;
@@ -229,6 +226,7 @@ export class PartnerPerformance {
   }
 
   async changeScene(referenceKind: 'object' | 'garment' | 'background', imageArtifactId: string, instruction: string) {
+    if (this.closed) throw new Error('The performance has ended.');
     await this.client.ai.visualSessions.append({
       visualSessionId: this.id,
       generation: this.generation,
@@ -247,14 +245,7 @@ export class PartnerPerformance {
     await this.player.close();
   }
 
-  async close(): Promise<CloseReceipt> {
-    const media = this.releaseMedia();
-    const results = await Promise.allSettled([
-      this.client.ai.visualSessions.close({ visualSessionId: this.id }),
-      media,
-    ]);
-    if (results[0].status === 'rejected') throw results[0].reason;
-    if (results[1].status === 'rejected') throw results[1].reason;
-    return results[0].value;
+  close() {
+    return closePresentation(this.client.ai.visualSessions, this.id, this.releaseMedia());
   }
 }

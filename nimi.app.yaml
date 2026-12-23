@@ -202,7 +202,9 @@ safety_profile:
         machine_readable_marking: absent
   data_practices:
     publisher_direct_external_network: false
-    telemetry: []
+    telemetry:
+      - crash-diagnostics
+      - usage-analytics
     third_party_account: none
     user_content_sharing: none
     commercial_features: []

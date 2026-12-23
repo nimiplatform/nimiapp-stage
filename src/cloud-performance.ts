@@ -1,5 +1,6 @@
 import type { NimiAppRuntimeClient } from '@nimiplatform/sdk/app';
-import { joinAvatarPresentation, type AvatarPresentationPlayer } from '@nimiplatform/kit/features/avatar/visual-presentation';
+import type { joinAvatarPresentation, AvatarPresentationPlayer } from '@nimiplatform/kit/features/avatar/visual-presentation';
+import { closePresentation, openPresentation, type SessionEnd } from './presentation';
 
 export type SceneKind = 'garment' | 'object' | 'background';
 type Mode = 'hosted-conversation' | 'camera-transform';
@@ -13,6 +14,7 @@ export class CloudPerformance {
     private readonly visualSessionId: string,
     private generation: string,
     private readonly player: AvatarPresentationPlayer,
+    readonly terminal: Promise<SessionEnd>,
   ) {}
 
   static async open(
@@ -24,8 +26,10 @@ export class CloudPerformance {
     video: HTMLVideoElement,
     signal: AbortSignal,
     voiceAssetId?: string,
+    join?: typeof joinAvatarPresentation,
   ) {
-    const opened = await client.ai.visualSessions.open(
+    const { visualSessionId, generation, player, terminal } = await openPresentation(
+      client.ai.visualSessions,
       mode === 'camera-transform'
         ? { mode, instruction: prompt, transformKind, selection: { slotId: 'transform' } }
         : {
@@ -36,19 +40,14 @@ export class CloudPerformance {
             selection: { slotId: 'dialogue' },
             ...(voiceAssetId ? { voiceAssetId } : {}),
           },
+      video,
+      signal,
+      join,
     );
-    let player: AvatarPresentationPlayer | undefined;
-    try {
-      signal.throwIfAborted();
-      player = await joinAvatarPresentation(video, opened.presentation);
-      signal.throwIfAborted();
-      return new CloudPerformance(client, mode, opened.visualSessionId, opened.generation, player);
-    } catch (error) {
-      await Promise.all([player?.close(), client.ai.visualSessions.close({ visualSessionId: opened.visualSessionId })]);
-      throw error;
-    }
+    return new CloudPerformance(client, mode, visualSessionId, generation, player, terminal);
   }
   async enableCapture(onDeviceLost: () => void) {
+    if (this.closed) throw new Error('The performance has ended.');
     await this.player.startCapture(this.mode === 'camera-transform' ? 'camera' : 'microphone', onDeviceLost);
   }
   async send(text: string) {
@@ -58,6 +57,7 @@ export class CloudPerformance {
     if (!this.closed) this.player.resume();
   }
   async interrupt() {
+    if (this.closed) return;
     this.player.suspend();
     const result = await this.client.ai.visualSessions.interrupt({
       visualSessionId: this.visualSessionId,
@@ -93,13 +93,8 @@ export class CloudPerformance {
     this.player.suspend();
     await this.player.close();
   }
-  async close() {
-    const media = this.releaseMedia();
-    const [receipt] = await Promise.all([
-      this.client.ai.visualSessions.close({ visualSessionId: this.visualSessionId }),
-      media,
-    ]);
-    return receipt;
+  close() {
+    return closePresentation(this.client.ai.visualSessions, this.visualSessionId, this.releaseMedia());
   }
   private scope() {
     if (this.closed) throw new Error('The performance has ended.');

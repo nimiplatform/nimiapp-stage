@@ -26,6 +26,7 @@ test('an interrupt during partner speech rendering mutes now and fences the old 
     },
     ai: { visualSessions: {
       open: async () => ({ visualSessionId: 'room', generation: '1', presentation: {} }),
+      waitForEnd: () => new Promise(() => {}),
       append: async (request) => { audioFrames.push(request); },
       interrupt: async (request) => { interrupted.push(request); return { generation: '2' }; },
       close: async (request) => { closed.push(request); return { ended: true }; },
@@ -48,7 +49,7 @@ test('an interrupt during partner speech rendering mutes now and fences the old 
   await room.changeScene('garment', 'reference', '');
   assert.deepEqual(audioFrames[0], { visualSessionId: 'room', generation: '2', sequence: '1',
     kind: 'scene', referenceKind: 'garment', imageArtifactId: 'reference', instruction: '' });
-  assert.deepEqual(await room.close(), { ended: true });
+  assert.deepEqual(await room.close(), { receipt: { ended: true }, mediaReleased: true });
   assert.deepEqual(closed, [{ visualSessionId: 'room' }]);
 });
 
@@ -65,6 +66,7 @@ test('connection loss stops partner playback and the turn stream while ignoring 
     },
     ai: { visualSessions: {
       open: async () => ({ visualSessionId: 'room', generation: '1', presentation: {} }),
+      waitForEnd: () => new Promise(() => {}),
       close: async () => assert.fail('a disconnected scope cannot send a new request'),
     } },
   };
@@ -81,5 +83,6 @@ test('connection loss stops partner playback and the turn stream while ignoring 
   });
   await pending;
   assert.equal(events.some(event => event[0] === 'Partner'), false);
+  assert.equal(events.filter(event => event === 'unsubscribe').length, 1);
   await assert.rejects(room.send('New turn'), /ended/);
 });

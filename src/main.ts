@@ -4,6 +4,7 @@ import type { NimiAppRuntimeClient } from '@nimiplatform/sdk/app';
 import { MicrophoneTake } from './audio';
 import { PartnerPerformance } from './partner';
 import { CloudPerformance, type SceneKind } from './cloud-performance';
+import type { SessionEnd } from './presentation';
 import { byId, production, upload } from './production';
 import { performanceRequirement } from './performance-setup';
 import './stage.css';
@@ -49,6 +50,7 @@ async function main() {
   const device = byId<HTMLButtonElement>('publish-device'),
     scene = byId<HTMLButtonElement>('apply-scene');
   let live: PartnerPerformance | CloudPerformance | null = null,
+    ending: PartnerPerformance | CloudPerformance | null = null,
     opening: AbortController | null = null;
   let publishing = false;
   let portraitId = '',
@@ -57,7 +59,6 @@ async function main() {
     pendingPortrait = 0;
   let recording: MicrophoneTake | null = null,
     startingMic = false,
-    ending = false,
     turnBusy = false;
 
   function tab(which: 'live' | 'studio') {
@@ -96,7 +97,7 @@ async function main() {
     mode.disabled = changing || Boolean(live);
     select.parentElement!.hidden = !partnerMode;
     device.hidden = !live || partnerMode;
-    device.disabled = publishing || ending;
+    device.disabled = publishing || changing;
     device.textContent = camera ? 'Enable camera' : 'Enable microphone';
     scene.disabled = !live || changing;
     record.hidden = !partnerMode;
@@ -104,7 +105,7 @@ async function main() {
     byId('composer').hidden = camera;
     select.disabled = !connected || changing || Boolean(live);
     portrait.disabled = changing || Boolean(live);
-    end.disabled = ending || (!opening && !live);
+    end.disabled = Boolean(ending) || (!opening && !live);
     send.disabled = !live || changing || turnBusy || Boolean(recording);
     record.disabled = !live || changing || startingMic;
     interrupt.disabled = !live || changing;
@@ -140,7 +141,7 @@ async function main() {
     previewUrl = '';
   }
   function selectPortrait(id: string, url: string) {
-    if (live || opening) {
+    if (live || opening || ending) {
       URL.revokeObjectURL(url);
       throw new Error('End the current performance before changing the portrait.');
     }
@@ -174,7 +175,7 @@ async function main() {
       scope = activeScope,
       pending = ++pendingPortrait;
     if (!file) return;
-    if (live || opening) {
+    if (live || opening || ending) {
       portrait.value = '';
       report(new Error('End the current performance before changing the portrait.'));
       return;
@@ -204,7 +205,7 @@ async function main() {
     }
   };
   start.onclick = async () => {
-    if (live || opening) return;
+    if (live || opening || ending) return;
     const slotId = liveSlotId();
     const feature =
       mode.value === 'partner'
@@ -234,11 +235,11 @@ async function main() {
       const partnerName = partner?.displayName?.trim() || 'Partner';
       let opened: PartnerPerformance | CloudPerformance;
       const onPartnerMessage = (speaker: 'You' | 'Partner', text: string) => {
-        if (activeScope !== scope || (live && live !== opened)) return;
+        if (live !== opened) return;
         log(speaker === 'Partner' ? partnerName : speaker, text);
       };
       const onPartnerAudio = () => {
-        if (activeScope !== scope || (live && live !== opened)) return;
+        if (live !== opened) return;
         liveStatus.textContent = `Presenting ${partnerName} audio…`;
       };
       opened =
@@ -256,10 +257,14 @@ async function main() {
               byId<HTMLInputElement>('cloud-voice').value.trim(),
             );
       if (signal.aborted || opening !== attempt) {
-        await opened.releaseMedia();
+        if (scope !== activeScope || scope.signal.aborted) await opened.releaseMedia();
+        else await opened.close();
         return;
       }
       live = opened;
+      void opened.terminal.then(reason => {
+        if (live === opened) void close(reason);
+      });
       dialogue.replaceChildren();
       video.dataset.live = 'true';
       liveStatus.textContent =
@@ -280,34 +285,35 @@ async function main() {
     recording = null;
     if (take) void take.stop().catch(() => {});
   }
-  async function close() {
-    opening?.abort();
+  function detachPerformance() {
+    live = null;
     stopRecording();
+    publishing = startingMic = turnBusy = false;
+    delete video.dataset.live;
+    if (pendingMessage && !message.value) message.value = pendingMessage;
+    pendingMessage = '';
+  }
+  async function close(reason?: SessionEnd | 'capture-failed' | 'device-lost') {
+    opening?.abort();
     const current = live;
-    if (!current || ending) {
-      controls();
-      return;
-    }
-    ending = true;
+    if (!current) return;
+    // Retire the room before awaiting the provider. Device and terminal callbacks may race the receipt.
+    ending = current;
+    detachPerformance();
     controls();
-    liveStatus.textContent = 'Ending the session…';
-    try {
-      const receipt = await current.close();
-      if (live !== current) return;
-      if (!receipt.ended) throw new Error('The provider has not confirmed that the session ended.');
-      liveStatus.textContent = 'Ended';
-      live = null;
-    } catch (error) {
-      if (live === current) report(error);
-    } finally {
-      if (ending && (!live || live === current)) {
-        ending = false;
-        turnBusy = false;
-        publishing = false;
-        delete video.dataset.live;
-        controls();
-      }
-    }
+    const notice = reason === 'remote-disconnected' ? 'The performance service disconnected. '
+      : reason === 'unavailable' ? 'Lost contact with the performance service. '
+      : reason === 'capture-failed' ? 'Could not start the device. '
+      : reason === 'device-lost' ? 'The device disconnected. ' : '';
+    liveStatus.textContent = notice + 'Ending the session…';
+    const { receipt, mediaReleased } = await current.close();
+    if (ending !== current) return;
+    ending = null;
+    liveStatus.textContent = notice + (receipt?.ended
+      ? 'Session ended.'
+      : 'Session end unconfirmed. Check the provider’s usage record before restarting.')
+      + (mediaReleased ? '' : ' Could not close local media. Close Stage to release your devices.');
+    controls();
   }
   end.onclick = () => void close();
   interrupt.onclick = async () => {
@@ -336,15 +342,11 @@ async function main() {
     controls();
     try {
       await current.enableCapture(() => {
-        if (live === current) void close();
+        if (live === current) void close('device-lost');
       });
       if (live === current) liveStatus.textContent = 'Device is live';
-    } catch (error) {
-      if (live === current) {
-        const scope = activeScope;
-        await close();
-        if (scope === activeScope) report(error);
-      }
+    } catch {
+      if (live === current) await close('capture-failed');
     }
   };
   scene.onclick = async () => {
@@ -484,15 +486,11 @@ async function main() {
     opening?.abort();
     opening = null;
     const current = live;
-    live = null;
-    if (current && !ending) void current.releaseMedia().catch(() => {});
-    stopRecording();
-    publishing = ending = startingMic = turnBusy = false;
-    delete video.dataset.live;
+    ending = null;
+    detachPerformance();
+    if (current) void current.releaseMedia().catch(() => {});
     video.pause();
     video.srcObject = null;
-    if (pendingMessage && !message.value) message.value = pendingMessage;
-    pendingMessage = '';
     if (select.value) casting = select.value;
     references = [];
     select.replaceChildren();

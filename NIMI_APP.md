@@ -29,4 +29,6 @@ Closing the page, signing out or switching workspaces clears these drafts and jo
 
 Stage sends portraits, voice samples, prompts and video to the service selected for that task. Cloud jobs and live performance can use provider credits. Partner voice input captures audio only while recording. Hosted microphone and camera capture continue until the session closes. A cloned voice may expire or be restricted to its selected purpose.
 
+Live performances use Alibaba Cloud RTC through Nimi’s media player. Its SDK stores a device identifier locally and sends device and session identifiers, call activity, connection quality and error reports to Alibaba Cloud. If the performance service disconnects, Stage stops playback and capture. Start a new session when you’re ready.
+
 If a model is missing, use the model button for the current task or open Nimi Center with the Nimi button on the side. If a live session has no confirmed closing receipt, check the provider’s usage record before opening another one.
